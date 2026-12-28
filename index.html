@@ -124,8 +124,8 @@ function show(view,...kids){
   app.className=inside?'':'center';
   if(view!==seen){seen=view;void app.offsetWidth;app.classList.add('in');scrollTo(0,0)}
   document.body.classList.toggle('noclock',inside&&!get(localStorage,'clock'));
-  $('top').replaceChildren(...(inside?[h('div',{className:'mark'},h('button',{className:'brand',ariaLabel:'My wishlists',onclick:()=>toMain('')})),h('span')]:[h('span')]),h('div',{className:'tools'},apps(),btn('☰ Menu',menu,'burger')));
-  app.replaceChildren(...[!inside&&h('div',{className:'mark'},h('div',{className:'brand',role:'img',ariaLabel:'aprycol'})),...kids].filter(Boolean));
+  $('top').replaceChildren(...(inside?[h('div',{className:'mark'},h('a',{className:'brand',href:'https://aprycol.com',ariaLabel:'Aprycol.com'})),h('span')]:[h('span')]),h('div',{className:'tools'},apps(),btn('☰ Menu',menu,'burger')));
+  app.replaceChildren(...[!inside&&h('div',{className:'mark'},h('a',{className:'brand',href:'https://aprycol.com',ariaLabel:'Aprycol.com'})),...kids].filter(Boolean));
 }
 const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash};
 const forget=()=>{token=null;localStorage.removeItem('token');history.replaceState(null,'',location.pathname);route()};
