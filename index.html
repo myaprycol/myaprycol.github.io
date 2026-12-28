@@ -312,6 +312,7 @@ const route=run(async()=>{
   if(hash==='forgot')return forgot();
   return token?account():auth(false);
 });
+const prefs=()=>document.body.classList.toggle('still',!!get(localStorage,'still'));
 addEventListener('hashchange',route);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(!gate)route()});prefs();route();
 const tick=()=>{const n=new Date();$('time').textContent=n.toLocaleTimeString('en-US');$('date').textContent=n.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})};
