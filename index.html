@@ -88,6 +88,13 @@ dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;pad
 @media(max-width:380px){.gifts{grid-template-columns:minmax(0,1fr)}}
 .burger{display:block}main.center:has(.home){max-width:960px}.home{display:flex;flex-direction:column;gap:18px}.home .chips{justify-content:center}
 @media(max-width:600px){nav{display:none}}
+.tools{display:flex;gap:8px}
+.apps{display:grid;grid-template-columns:repeat(3,5px);gap:4px;place-content:center;width:48px;padding:0}
+.apps i{width:5px;height:5px;border-radius:50%;background:var(--fg)}
+main.center:has(.profile){max-width:960px}
+.profile{align-items:center;padding:28px 20px;border-radius:20px;background:var(--card);border:1px solid var(--edge);overflow-wrap:anywhere}
+.avatar{width:140px;height:140px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:3.5rem;background:var(--shelf)}
+.upload{position:relative;cursor:pointer;color:var(--link);padding:8px}.upload input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.upload:focus-within{outline:2px solid var(--link)}
 </style></head><body>
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -117,8 +124,8 @@ function show(view,...kids){
   app.className=inside?'':'center';
   if(view!==seen){seen=view;void app.offsetWidth;app.classList.add('in');scrollTo(0,0)}
   document.body.classList.toggle('noclock',inside&&!get(localStorage,'clock'));
-  $('top').replaceChildren(...(inside?[h('div',{className:'mark'},h('button',{className:'brand',ariaLabel:'My wishlists',onclick:()=>toMain('')}),h('span',{textContent:'Accounts'})),h('span')]:[h('span')]),btn('☰ Menu',menu,'burger'));
-  app.replaceChildren(...[!inside&&h('div',{className:'mark'},h('div',{className:'brand',role:'img',ariaLabel:'aprycol'}),h('span',{textContent:'Accounts'})),...kids].filter(Boolean));
+  $('top').replaceChildren(...(inside?[h('div',{className:'mark'},h('button',{className:'brand',ariaLabel:'My wishlists',onclick:()=>toMain('')})),h('span')]:[h('span')]),h('div',{className:'tools'},apps(),btn('☰ Menu',menu,'burger')));
+  app.replaceChildren(...[!inside&&h('div',{className:'mark'},h('div',{className:'brand',role:'img',ariaLabel:'aprycol'})),...kids].filter(Boolean));
 }
 const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash};
 const forget=()=>{token=null;localStorage.removeItem('token');history.replaceState(null,'',location.pathname);route()};
@@ -184,8 +191,16 @@ function settings(){
 }
 async function account(){
   const me=await api('/me').catch(()=>({}));
-  show('account',h('h1',{textContent:'Accounts Centre'}),
-    me.name&&h('p',{textContent:'Signed in as '+me.name+(me.contact?' · '+me.contact:'')}),
+  const pic=me.avatar?h('img',{src:me.avatar,alt:'Profile picture',className:'avatar'}):h('div',{className:'avatar',textContent:(me.name||'?')[0].toUpperCase()});
+  const file=h('input',{type:'file',accept:'image/*',ariaLabel:'Choose a profile picture'});
+  file.onchange=run(async()=>{
+    const b=await createImageBitmap(file.files[0]),n=Math.min(b.width,b.height),c=h('canvas',{width:256,height:256}),g=c.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,256,256);g.drawImage(b,(b.width-n)/2,(b.height-n)/2,n,n,0,0,256,256);
+    await api('/avatar','POST',{image:c.toDataURL('image/jpeg',.85)});toast('Picture saved');await account();
+  });
+  const profile=h('section',{className:'profile'},pic,h('h2',{textContent:me.name||''}),h('p',{textContent:me.contact||'No email or phone yet'}),
+    h('label',{className:'upload'},'Change picture',file));
+  const controls=[
     btn('Open SmartList',()=>location.assign(MAIN),'main'),
     h('h2',{textContent:'Email or phone'}),contactForm('Save contact',()=>toast('Saved')),
     h('h2',{textContent:'Change password'}),
@@ -193,7 +208,8 @@ async function account(){
     h('h2',{textContent:'Recovery code'}),form('Get a new code',[pass('pw','Your password')],async f=>showCode((await api('/recovery','POST',{password:f.pw.value})).recovery,()=>route())),
     btn('Log out',async()=>{await api('/logout','POST');forget()}),
     h('details',{},h('summary',{textContent:'Delete account'}),form('Delete my account forever',[pass('pw','Your password')],async f=>{
-      if(confirm('Delete your account and all your wishlists?')){await api('/delete','POST',{password:f.pw.value});forget()}})));
+      if(confirm('Delete your account and all your wishlists?')){await api('/delete','POST',{password:f.pw.value});forget()}}))];
+  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},profile,h('section',{},...controls)));
 }
 const STATUS='https://status.aprycol.com',MAIN='https://smartlist.aprycol.com/',ACCOUNTS='https://myaccounts.aprycol.com/';
 const onAccounts=true;
@@ -208,6 +224,14 @@ function homepage(){
 }
 function legalMenu(){
   show('legal',h('h1',{textContent:'Legal'}),btn('Terms of Service',()=>go('terms')),btn('Privacy Policy',()=>go('privacy')),btn('Back',()=>go('')));
+}
+function apps(){
+  const b=btn('',()=>{
+    const d=h('dialog',{},h('h2',{textContent:'Where to?'}),
+      btn('Aprycol.com',()=>location.assign('https://aprycol.com')),btn('Aprycol SmartList',()=>location.assign(MAIN)),btn('Close',()=>d.close(),'quiet'));
+    d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+  },'apps');
+  b.ariaLabel=b.title='Switch Aprycol app';b.append(...Array.from({length:9},()=>h('i')));return b;
 }
 function menu(){
   const d=h('dialog',{},h('h2',{textContent:'Menu'}));
@@ -230,7 +254,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your wishlist descriptions, thumbnails, sizes and other extras, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, and the date you agreed to these policies. Failed logins are counted to protect accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, and the date you agreed to these policies. Failed logins are counted to protect accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
