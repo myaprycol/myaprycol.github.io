@@ -95,6 +95,7 @@ main.center:has(.profile){max-width:960px}
 .profile{align-items:center;padding:28px 20px;border-radius:20px;background:var(--card);border:1px solid var(--edge);overflow-wrap:anywhere}
 .avatar{width:140px;height:140px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:3.5rem;background:var(--shelf)}
 .upload{position:relative;cursor:pointer;color:var(--link);padding:8px}.upload input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.upload:focus-within{outline:2px solid var(--link)}
+.ql{text-align:center;padding:20px;border-radius:20px;background:var(--card);border:1px solid var(--edge)}.ql-code{font-size:2.8rem;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums;margin:8px 0}
 </style></head><body>
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -189,6 +190,21 @@ function settings(){
     onchange:e=>{if(e.target.checked!==flip)localStorage.setItem(key,'1');else localStorage.removeItem(key);prefs();settings()}}));
   show('settings',h('h1',{textContent:'Settings'}),toggle('Animations','still',true),toggle('Show clock','clock',false),btn('Back',()=>go('')));
 }
+let qlTimer;
+function quickCard(){
+  const code=h('div',{className:'ql-code',textContent:'······'}),left=h('p'),
+    card=h('div',{className:'ql'},h('h2',{textContent:'Aprycol QuickLogin'}),code,left,h('p',{textContent:'Enter this with your username on SmartList. Never share it with anyone.'}));
+  let until=0,busy=false;
+  const tick=async()=>{
+    if(!card.isConnected)return clearInterval(qlTimer);
+    if(document.hidden||busy)return;
+    if(Date.now()>=until){busy=true;
+      try{const r=await api('/quickcode','POST');code.textContent=r.code.slice(0,3)+' '+r.code.slice(3);until=Date.now()+30000}
+      catch(e){code.textContent='······';until=Date.now()+10000;toast(e.message)}finally{busy=false}}
+    left.textContent='New code in '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s';
+  };
+  clearInterval(qlTimer);qlTimer=setInterval(tick,1000);setTimeout(tick,0);return card;
+}
 async function account(){
   const me=await api('/me').catch(()=>({}));
   const pic=me.avatar?h('img',{src:me.avatar,alt:'Profile picture',className:'avatar'}):h('div',{className:'avatar',textContent:(me.name||'?')[0].toUpperCase()});
@@ -209,7 +225,7 @@ async function account(){
     btn('Log out',async()=>{await api('/logout','POST');forget()}),
     h('details',{},h('summary',{textContent:'Delete account'}),form('Delete my account forever',[pass('pw','Your password')],async f=>{
       if(confirm('Delete your account and all your wishlists?')){await api('/delete','POST',{password:f.pw.value});forget()}}))];
-  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},profile,h('section',{},...controls)));
+  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},h('section',{},profile,quickCard()),h('section',{},...controls)));
 }
 const STATUS='https://status.aprycol.com',MAIN='https://smartlist.aprycol.com/',ACCOUNTS='https://myaccounts.aprycol.com/';
 const onAccounts=true;
