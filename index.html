@@ -304,12 +304,17 @@ async function family(){
       h('p',{textContent:p.id===p.organizer?'Organizer':p.status==='pending'?'Invite sent':p.minor?'Child':'Adult'}),
       ...(mine&&p.minor&&p.status==='ok'&&p.id!==d.me?Object.entries(LIMITS).map(([k,t])=>h('label',{className:'opt'},t,h('input',{type:'checkbox',checked:blocked.includes(k),
         onchange:run(async e=>{await api('/social/block','POST',{id:p.id,service:k,on:e.target.checked});toast('Saved')})}))):[]),
+      mine&&p.young&&p.status==='ok'&&btn('Open on SmartList',()=>location.assign(MAIN+'#profiles')),
+      mine&&p.minor&&!p.young&&p.status==='ok'&&p.id!==d.me&&btn('Set password',()=>{
+        const box=h('dialog',{},h('h2',{textContent:'New password for '+p.name}),form('Save',[input('password','Password',{type:'password',required:true,minLength:8})],async f=>{
+          await api('/social/setpw','POST',{id:p.id,password:f.elements.password.value});box.remove();toast('Password saved')}),btn('Cancel',()=>box.remove(),'quiet'));
+        document.body.append(box);box.showModal()}),
       mine&&p.id!==d.me&&btn('Remove',async()=>{if(confirm('Remove '+p.name+'?'))await out(p.id)()},'quiet'));
   };
   show('family',h('h1',{textContent:'Aprycol Families'}),h('p',{textContent:'Up to 6 people. Members see each other’s wishlists that have no password. Limits end when a child turns 18.'}),
     ...d.invites.map(p=>person(p,'invited you',btn('Join',social('accept',{id:p.id},family),'main'),btn('Decline',out(p.id)))),
     d.family.length&&h('div',{className:'members'},...d.family.map(member)),
-    (!org||mine)&&btn('Create a child account',addChild),
+    (!org||mine)&&btn('Create a child profile',addChild),
     (!org||mine)&&askName(org?'Invite':'Start a family and invite','invite',family),
     org&&btn(mine?'End family':'Leave family',async()=>{if(confirm(mine?'End this family for everyone?':'Leave this family?'))await out(org.id)()},'quiet'),
     btn('Back',()=>go('')));
@@ -324,10 +329,9 @@ async function editProfile(){
 }
 function addChild(){
   const ok=h('input',{type:'checkbox',required:true});
-  const d=h('dialog',{},h('h2',{textContent:'Create a child account (under 13)'}),
-    form('Create',[input('username','Username',{required:true}),input('password','Password (upper, lower, number)',{type:'password',required:true,minLength:8}),
-      h('label',{},'Birthday',input('birthday','Birthday',{type:'date',required:true})),h('label',{className:'agree'},ok,h('span',{textContent:'I am this child’s parent or guardian and consent to this account.'}))],async f=>{
-      await api('/social/child','POST',{username:f.elements.username.value,password:f.elements.password.value,birthday:f.elements.birthday.value,consent:ok.checked});d.remove();toast('Child account created');await family()}),
+  const d=h('dialog',{},h('h2',{textContent:'Create a child profile (under 13)'}),
+    form('Create',[input('username','Username',{required:true}),      h('label',{},'Birthday',input('birthday','Birthday',{type:'date',required:true})),h('label',{className:'agree'},ok,h('span',{textContent:'I am this child’s parent or guardian and consent to this account.'}))],async f=>{
+      await api('/social/child','POST',{username:f.elements.username.value,birthday:f.elements.birthday.value,consent:ok.checked});d.remove();toast('Child profile created');await family()}),
     btn('Cancel',()=>d.remove(),'quiet'));
   document.body.append(d);d.showModal();
 }
