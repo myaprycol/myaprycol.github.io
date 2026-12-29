@@ -134,6 +134,10 @@ nav a{background:none;border:0;color:var(--muted);box-shadow:none}
 .pbanner+.ig-top{margin-top:-52px;padding-left:14px;align-items:flex-end}
 .ig{width:100%;max-width:600px;margin:0 auto}
 main:not(.center)>button{align-self:flex-start}
+.badge-v,.badge-a{position:relative;cursor:help}
+.badge-v:hover:after,.badge-a:hover:after{position:absolute;bottom:135%;left:50%;translate:-50% 0;white-space:nowrap;padding:4px 10px;border-radius:8px;background:var(--fg);color:var(--bg);font:500 12px Ubuntu,sans-serif;z-index:30}
+.badge-v:hover:after{content:'Verified account'}.badge-a:hover:after{content:'Aprycol administrator'}.small{text-align:center;font-size:.85rem}
+.fold{border:1px solid var(--edge);border-radius:12px;background:var(--card);padding:6px 14px}.fold summary{color:var(--fg);padding:8px 0}.fold form{padding-bottom:10px}
 </style></head><body class="busy">
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -295,7 +299,7 @@ async function unlockAdmin(){
     btn('Back',()=>go('')));
 }
 let BADGES={};
-const mark=name=>{const b=BADGES[name]||{};return [b.verified&&!b.admin&&h('span',{className:'badge-v',textContent:'✓',title:'Verified account'}),b.admin&&h('span',{className:'badge-a',textContent:'✓',title:'Aprycol administrator',role:'img',ariaLabel:'Aprycol administrator'})].filter(Boolean)};
+const mark=name=>{const b=BADGES[name]||{};return [b.verified&&!b.admin&&h('span',{className:'badge-v',textContent:'✓'}),b.admin&&h('span',{className:'badge-a',textContent:'✓',role:'img',ariaLabel:'Aprycol administrator'})].filter(Boolean)};
 const face=p=>p.avatar?h('img',{src:p.avatar,alt:'',className:'face'}):h('span',{className:'face',textContent:p.name[0].toUpperCase()});
 const person=(p,note,...buttons)=>h('div',{className:'opt'},h('span',{className:'who'},face(p),p.name,...mark(p.name),note?' · '+note:''),h('span',{className:'chips'},...buttons));
 const social=(action,body,done)=>async()=>{await api('/social/'+action,'POST',body);await done()};
@@ -334,7 +338,7 @@ async function profile(name){
       form('Send report',[input('reason','What happened?',{required:true,maxLength:500})],async f=>{await api(url+'/report','POST',{reason:f.elements.reason.value});f.reset();toast('Report sent')})),
     btn('Back',()=>go('friends'),'quiet')));
 }
-const LIMITS={autofill:'Block AI auto-fill',claim:'Block claiming gifts',friends:'Block adding friends',shared:'Block others’ wishlists'};
+const LIMITS={autofill:'Block AI auto-fill',claim:'Block claiming gifts',friends:'Block adding friends',shared:'Block others’ wishlists',chat:'Block Skychat',groups:'Block group chats',files:'Block sending files'};
 async function family(){
   const d=await api('/social'),org=d.organizer,mine=org?.id===d.me,out=id=>social('remove',{id},family);
   const member=p=>{
@@ -359,10 +363,10 @@ async function family(){
     btn('Back',()=>go('')));
 }
 async function editProfile(){
-  const p=await api('/profile'),pub=h('input',{type:'checkbox',checked:!!p.public}),hide=h('input',{type:'checkbox',checked:!!p.hidemutual}),noq=h('input',{type:'checkbox',checked:!!p.noquick});
-  show('editprofile',h('h1',{textContent:'Public profile'}),h('p',{textContent:'Public profiles can be seen by any signed-in user. Private ones only by friends.'}),
-    form('Save profile',[input('display','Name',{value:p.display||'',maxLength:40}),input('bio','Bio',{value:p.bio||'',maxLength:300}),h('label',{className:'opt'},'Public account',pub),h('label',{className:'opt'},'Hide mutual friends on my profile',hide),h('label',{className:'opt'},'Remove me from Quick Add',noq)],async f=>{
-      await api('/profile/save','POST',{display:f.elements.display.value,bio:f.elements.bio.value,public:pub.checked,hidemutual:hide.checked,noquick:noq.checked});toast('Saved')}),
+  const p=await api('/profile'),pub=h('input',{type:'checkbox',checked:!!p.public}),hide=h('input',{type:'checkbox',checked:!!p.hidemutual}),noq=h('input',{type:'checkbox',checked:!!p.noquick}),hc=h('input',{type:'checkbox',checked:!!p.hidecount}),req=h('select',{},...['Everyone','Friends of friends','Nobody'].map((t,i)=>h('option',{textContent:t,value:i,selected:i===(p.noreq||0)})));
+  show('editprofile',h('h1',{textContent:'Profile & privacy'}),h('p',{textContent:'Public profiles can be seen by any signed-in user. Private ones only by friends.'}),
+    form('Save profile',[input('display','Name',{value:p.display||'',maxLength:40}),input('bio','Bio',{value:p.bio||'',maxLength:300}),h('label',{className:'opt'},'Public account',pub),h('label',{className:'opt'},'Hide mutual friends on my profile',hide),h('label',{className:'opt'},'Remove me from Quick Add',noq),h('label',{className:'opt'},'Hide my friend count',hc),h('label',{},'Who can send me friend requests',req)],async f=>{
+      await api('/profile/save','POST',{display:f.elements.display.value,bio:f.elements.bio.value,public:pub.checked,hidemutual:hide.checked,noquick:noq.checked,hidecount:hc.checked,noreq:Number(req.value)});toast('Saved')}),
     h('label',{className:'opt'},'Profile banner',(()=>{const file=h('input',{type:'file',accept:'image/*'});
       file.onchange=run(async()=>{const img=await createImageBitmap(file.files[0]),c=h('canvas',{width:900,height:300}),g=c.getContext('2d'),k=Math.max(900/img.width,300/img.height);
         g.drawImage(img,(900-img.width*k)/2,(300-img.height*k)/2,img.width*k,img.height*k);await api('/banner','POST',{image:c.toDataURL('image/jpeg',.8)});toast('Banner saved')});return file})()),
@@ -385,6 +389,8 @@ function banBox(u,done){
     btn('Ban',async()=>{await api('/admin/ban','POST',{adm,user:u.id,banned:true,message:msg.value,days:len.value,ip:ip.checked});d.remove();await done()},'main'),btn('Cancel',()=>d.remove()));
   document.body.append(d);d.showModal();
 }
+// Each settings form folds under its heading to keep the page short.
+const tidy=a=>{const out=[],l=a.filter(Boolean);for(let i=0;i<l.length;i++){if(l[i].tagName==='H2'&&l[i+1]?.tagName==='FORM')out.push(h('details',{className:'fold'},h('summary',{textContent:l[i].textContent}),l[++i]));else if(l[i].tagName!=='DETAILS')out.push(l[i]);else{l[i].className='fold';out.push(l[i])}}return out};
 async function account(){
   const me=await api('/me').catch(()=>({}));
   const pic=me.avatar?h('img',{src:me.avatar,alt:'Profile picture',className:'avatar'}):h('div',{className:'avatar',textContent:(me.name||'?')[0].toUpperCase()});
@@ -399,7 +405,7 @@ async function account(){
   const controls=[
     me.admin&&btn('Admin analytics',()=>go('admin')),
     btn('Aprycol Families',()=>go('family')),
-    btn('Public profile',()=>go('profile')),
+    btn('Profile & privacy',()=>go('profile')),
     btn('Friends',()=>go('friends')),
     btn('Open SmartList',()=>location.assign(MAIN),'main'),
     h('h2',{textContent:'Email or phone'}),contactForm('Save contact',()=>toast('Saved')),
@@ -409,7 +415,7 @@ async function account(){
     btn('Log out',async()=>{await api('/logout','POST');forget()}),
     h('details',{},h('summary',{textContent:'Delete account'}),form('Delete my account forever',[pass('pw','Your password')],async f=>{
       if(confirm('Delete your account and all your wishlists?')){await api('/delete','POST',{password:f.pw.value});forget()}}))];
-  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},h('section',{},profile,quickCard()),h('section',{},...controls)));
+  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},h('section',{},profile,quickCard()),h('section',{},...tidy(controls))));
 }
 const STATUS='https://status.aprycol.com',MAIN='https://smartlist.aprycol.com/',ACCOUNTS='https://myaccounts.aprycol.com/';
 const onAccounts=true;
@@ -434,11 +440,12 @@ function apps(){
   b.ariaLabel=b.title='Switch Aprycol app';b.append(...Array.from({length:9},()=>h('i')));return b;
 }
 function menu(){
-  const d=h('dialog',{},h('h2',{textContent:'Menu'}));
-  const item=(t,fn)=>btn(t,()=>{d.close();fn()});
-  d.append(item('SmartList',()=>location.assign(MAIN)),item('Accounts Centre',()=>location.assign(ACCOUNTS)),
-    item('Settings',()=>go('settings')),item('Legal',()=>go('legal')),
-    item('Status',()=>location.assign(STATUS)),item('Close',()=>{}));
+  const d=h('dialog',{},h('h2',{textContent:'Menu'})),item=(t,fn,c='')=>btn(t,()=>{d.close();return fn()},c);
+  d.append(...[item('Library',()=>toMain('')),item('Friends',()=>go('friends')),item('Skychat',()=>location.assign('https://skychat.aprycol.com')),
+    token&&item('Copy invite link',async()=>{await navigator.clipboard.writeText(MAIN+'?ref='+(await api('/me')).name);toast('Invite link copied')},'main'),
+    item('Account',()=>location.assign(ACCOUNTS)),item('Settings',()=>go('settings')),
+    get(localStorage,'child')&&item('Exit child profile',()=>forget()),
+    h('p',{className:'small'},h('a',{href:'#legal',textContent:'Legal',onclick:()=>d.close()}),' · ',h('a',{href:STATUS,textContent:'Status'})),item('Close',()=>{},'quiet')].filter(Boolean));
   d.onclose=()=>d.remove();document.body.append(d);d.showModal();
 }
 const CONTACT=[['Contact us','Customer service (text only, no calls): +1 (410) 413-3220. Suggestions and feedback (text only, no calls): +1 (703) 576-5752.']];
@@ -454,7 +461,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages and uploaded files; a family organizer can read the chats of members under 18. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
