@@ -112,6 +112,10 @@ body.busy::after{content:'';position:fixed;top:calc(50% - 24px);left:calc(50% - 
 @keyframes spin{to{transform:rotate(360deg)}}
 .members{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.member{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px;border-radius:18px;background:var(--card);border:1px solid var(--edge);text-align:center}.member .face{width:64px;height:64px;font-size:1.6rem}.member .opt{width:100%}main.center:has(.members){max-width:820px}
 #banned{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px;white-space:pre-wrap}
+.ig{display:flex;flex-direction:column;gap:16px;text-align:left}.ig-top{display:flex;align-items:center;gap:20px}.ig-top .face{width:96px;height:96px;flex:none;font-size:2.4rem;border:3px solid transparent;background:linear-gradient(var(--shelf),var(--shelf)) padding-box,var(--grad) border-box}
+.ig-stats{flex:1;display:flex;justify-content:space-around;text-align:center}.ig-stats div{display:flex;flex-direction:column;font-size:.85rem}.ig-stats strong{font-size:1.3rem}.bio{white-space:pre-wrap;color:var(--fg)}
+.mutuals{display:flex;align-items:center}.mutuals .face{width:28px;height:28px;margin-right:-8px;border:2px solid var(--bg)}.mutuals p{margin-left:16px;font-size:.85rem}
+.ig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.ig-grid button{aspect-ratio:1;border-radius:4px;background:var(--shelf) center/cover;display:flex;align-items:flex-end;padding:8px;font-weight:700;overflow:hidden}.empty{text-align:center;padding:28px;border-top:1px solid var(--edge)}main.center:has(.ig){max-width:600px}
 </style></head><body class="busy">
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -280,20 +284,32 @@ async function friends(){
   const group=(title,rows)=>rows.length?[h('h2',{textContent:title+' ('+rows.length+')'}),...rows]:[];
   const by=st=>d.friends.filter(p=>p.status===st).sort((a,b)=>a.name.localeCompare(b.name));
   show('friends',h('h1',{textContent:'Friends'}),h('p',{textContent:'Friends see each other’s wishlists that have no password.'}),
-    askName('Add friend','friend',friends),
-    form('View profile',[input('who','Look up a username',{required:true})],async f=>go('u='+f.elements.who.value.trim().toLowerCase())),
+    btn('My profile',async()=>go('u='+(await api('/me')).name)),
+    ...group('Quick Add',(d.quick||[]).map(p=>person(p,p.mutual?p.mutual+' mutual':'Public account',open(p),btn('+ Add',async()=>{await api('/social/friend','POST',{username:p.name});toast('Request sent');await friends()},'main')))),
     ...group('Requests',by('in').map(p=>person(p,'',open(p),btn('Accept',act('accept',p),'main'),btn('Decline',act('remove',p))))),
     ...group('Your friends',by('ok').map(p=>person(p,'',open(p),btn('Remove',async()=>{if(confirm('Remove this friend?'))await act('remove',p)()},'quiet')))),
     ...group('Sent',by('out').map(p=>person(p,'waiting',btn('Cancel',act('remove',p))))),
     !d.friends.length&&h('p',{textContent:'No friends yet.'}),btn('Back',()=>go('')));
 }
 async function profile(name){
-  const p=await api('/profile/'+encodeURIComponent(name)),post=a=>api('/profile/'+encodeURIComponent(name)+'/'+a,'POST');
-  show('u'+name,h('div',{className:'member'},face(p),h('h2',{textContent:p.display||p.name}),h('p',{textContent:'@'+p.name}),
-      p.bio&&h('p',{textContent:p.bio}),p.private&&h('p',{textContent:'This account is private.'}),p.blocked&&h('p',{textContent:'You blocked this person.'})),
-    !p.self&&btn(p.blocked?'Unblock':'Block',async()=>{if(p.blocked||confirm('Block '+p.name+'?')){await post(p.blocked?'unblock':'block');await profile(name)}}),
-    !p.self&&form('Report',[input('reason','What happened?',{required:true,maxLength:500})],async f=>{await api('/profile/'+encodeURIComponent(name)+'/report','POST',{reason:f.elements.reason.value});f.reset();toast('Report sent')}),
-    btn('Back',()=>go('friends')));
+  const url='/profile/'+encodeURIComponent(name),p=await api(url),reload=()=>profile(name);
+  const stat=(n,t)=>h('div',{},h('strong',{textContent:n}),h('span',{textContent:t}));
+  const share=async()=>{const link=ACCOUNTS+'#u='+p.name;if(navigator.share)await navigator.share({title:'@'+p.name+' on Aprycol',url:link}).catch(()=>{});else{await navigator.clipboard.writeText(link);toast('Link copied')}};
+  const add=async()=>{await api('/social/friend','POST',{username:p.name});await reload()};
+  const unfriend=async()=>{if(p.status!=='friends'||confirm('Remove this friend?')){await api('/social/remove','POST',{kind:'friend',id:p.id});await reload()}};
+  const main=p.self?btn('Edit profile',()=>location.assign(ACCOUNTS+'#profile')):p.blocked?false
+    :p.status==='friends'?btn('Friends ✓',unfriend):p.status==='sent'?btn('Requested',unfriend):btn(p.status==='incoming'?'Accept request':'Add friend',add,'main');
+  show('u'+name,h('div',{className:'ig'},
+    h('div',{className:'ig-top'},face(p),h('div',{className:'ig-stats'},stat(p.lists?.length||0,'wishlists'),stat(p.count||0,'friends'),stat(p.mutual?.length||0,'mutual'))),
+    h('div',{},h('strong',{textContent:p.display||p.name}),h('p',{textContent:'@'+p.name}),p.bio&&h('p',{className:'bio',textContent:p.bio})),
+    h('div',{className:'chips'},main,btn('Share profile',share)),
+    p.mutual?.length&&h('div',{className:'mutuals'},...p.mutual.slice(0,4).map(face),h('p',{textContent:'Friends with '+p.mutual.slice(0,3).map(m=>m.name).join(', ')+(p.mutual.length>3?' and '+(p.mutual.length-3)+' more':'')})),
+    p.lists?.length?h('div',{className:'ig-grid'},...p.lists.map(l=>{const t=h('button',{textContent:l.name,onclick:()=>location.assign(MAIN+'#list='+l.id)});if(l.thumb)t.style.backgroundImage='linear-gradient(#0000 40%,#000b),url("'+l.thumb+'")';return t}))
+      :h('p',{className:'empty',textContent:p.blocked?'You blocked this person.':p.private?'🔒 This account is private.':p.self||p.status==='friends'?'No wishlists yet.':'Add as a friend to see wishlists.'}),
+    !p.self&&h('details',{},h('summary',{textContent:'Block or report'}),
+      btn(p.blocked?'Unblock':'Block',async()=>{if(p.blocked||confirm('Block '+p.name+'?')){await api(url+(p.blocked?'/unblock':'/block'),'POST');await reload()}}),
+      form('Send report',[input('reason','What happened?',{required:true,maxLength:500})],async f=>{await api(url+'/report','POST',{reason:f.elements.reason.value});f.reset();toast('Report sent')})),
+    btn('Back',()=>go('friends'),'quiet')));
 }
 const LIMITS={autofill:'Block AI auto-fill',claim:'Block claiming gifts',friends:'Block adding friends',shared:'Block others’ wishlists'};
 async function family(){
@@ -320,10 +336,11 @@ async function family(){
     btn('Back',()=>go('')));
 }
 async function editProfile(){
-  const p=await api('/profile'),pub=h('input',{type:'checkbox',checked:!!p.public});
+  const p=await api('/profile'),pub=h('input',{type:'checkbox',checked:!!p.public}),hide=h('input',{type:'checkbox',checked:!!p.hidemutual}),noq=h('input',{type:'checkbox',checked:!!p.noquick});
   show('editprofile',h('h1',{textContent:'Public profile'}),h('p',{textContent:'Public profiles can be seen by any signed-in user. Private ones only by friends.'}),
-    form('Save profile',[input('display','Name',{value:p.display||'',maxLength:40}),input('bio','Bio',{value:p.bio||'',maxLength:300}),h('label',{className:'opt'},'Public account',pub)],async f=>{
-      await api('/profile/save','POST',{display:f.elements.display.value,bio:f.elements.bio.value,public:pub.checked});toast('Saved')}),
+    form('Save profile',[input('display','Name',{value:p.display||'',maxLength:40}),input('bio','Bio',{value:p.bio||'',maxLength:300}),h('label',{className:'opt'},'Public account',pub),h('label',{className:'opt'},'Hide mutual friends on my profile',hide),h('label',{className:'opt'},'Remove me from Quick Add',noq)],async f=>{
+      await api('/profile/save','POST',{display:f.elements.display.value,bio:f.elements.bio.value,public:pub.checked,hidemutual:hide.checked,noquick:noq.checked});toast('Saved')}),
+    btn('View my profile',()=>go('u='+p.name)),
     btn('Copy profile link',async()=>{await navigator.clipboard.writeText(ACCOUNTS+'#u='+p.name);toast('Link copied')}),
     btn('Back',()=>go('')));
 }
