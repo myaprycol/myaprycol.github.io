@@ -107,7 +107,11 @@ main.center:has(.stats){max-width:820px}.stats{display:flex;flex-direction:colum
 .bar{display:grid;grid-template-columns:minmax(60px,30%) 1fr 44px;gap:10px;align-items:center;font-size:.9rem}.bar>div{height:10px;border-radius:9px;background:var(--card)}.bar i{display:block;height:100%;border-radius:9px;background:var(--grad)}.bar strong{text-align:right}
 .face{width:36px;height:36px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--shelf)}.who{display:flex;align-items:center;gap:10px}
 .users{display:flex;flex-direction:column;gap:8px}.users .opt{overflow-wrap:anywhere}
-</style></head><body>
+body.busy::before{content:'';position:fixed;inset:0;background:var(--bg);z-index:20}
+body.busy::after{content:'';position:fixed;top:calc(50% - 24px);left:calc(50% - 24px);width:48px;height:48px;border-radius:50%;border:4px solid var(--edge);border-top-color:#c8b2eb;animation:spin .8s linear infinite;z-index:21}
+@keyframes spin{to{transform:rotate(360deg)}}
+.members{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.member{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px;border-radius:18px;background:var(--card);border:1px solid var(--edge);text-align:center}.member .face{width:64px;height:64px;font-size:1.6rem}.member .opt{width:100%}main.center:has(.members){max-width:820px}
+</style></head><body class="busy">
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
 <footer><div id="time"></div><div id="date"></div></footer>
@@ -141,9 +145,17 @@ function show(view,...kids){
 }
 const go=hash=>{if(location.hash.slice(1)===hash)route();else location.hash=hash};
 const forget=()=>{token=null;localStorage.removeItem('token');history.replaceState(null,'',location.pathname);route()};
+const MAINTENANCE="<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Aprycol<\/title>\n  <!-- Humanist sans-serif fallback if local Frutiger.ttf is unavailable -->\n  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n  <link href=\"https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700&display=swap\" rel=\"stylesheet\" />\n  <style>\n    /* Define Frutiger font supporting both lowercase and uppercase extensions */\n    @font-face {\n      font-family: 'Frutiger';\n      src: url('Frutiger.ttf') format('truetype'), url('Frutiger.TTF') format('truetype');\n      font-weight: normal;\n      font-style: normal;\n      font-display: swap;\n    }\n\n    *, *::before, *::after {\n      box-sizing: border-box;\n    }\n\n    html, body {\n      margin: 0;\n      padding: 0;\n      width: 100%;\n      height: 100vh;\n      overflow: hidden;\n      background-color: #070609;\n      color: #ffffff;\n      font-family: 'Frutiger', 'Frutiger LT Std', 'Segoe UI', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;\n      -webkit-font-smoothing: antialiased;\n      -moz-osx-font-smoothing: grayscale;\n    }\n\n    /* 1. Background: Deep plum-charcoal vertical gradient inspired by the screenshot */\n    .aprycol-bg {\n      position: fixed;\n      inset: 0;\n      width: 100%;\n      height: 100vh;\n      background:\n        radial-gradient(ellipse 85% 48% at 50% 24%, rgba(56, 48, 56, 0.55) 0%, rgba(28, 25, 30, 0.35) 55%, transparent 100%),\n        linear-gradient(180deg, #1b171d 0%, #141216 32%, #0c0a0d 65%, #060507 100%);\n      z-index: 0;\n    }\n\n    /* Subtle aprycollanderbackgr.png layer when available */\n    .aprycol-bg-image {\n      position: fixed;\n      inset: 0;\n      width: 100%;\n      height: 100vh;\n      background-image: url('aprycollanderbackgr.png');\n      background-size: cover;\n      background-position: center center;\n      background-repeat: no-repeat;\n      opacity: 0.22;\n      mix-blend-mode: soft-light;\n      z-index: 1;\n      pointer-events: none;\n    }\n\n    /* Main centered vertical flex container with zero scrollbars */\n    .page-shell {\n      position: relative;\n      z-index: 10;\n      width: 100%;\n      height: 100vh;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: space-between;\n      padding: clamp(24px, 7vh, 64px) 1.5rem clamp(24px, 5vh, 48px);\n      text-align: center;\n    }\n\n    /* Upper section: Logo + Pill Badge + Headline + Subtext */\n    .upper-content {\n      flex: 1 1 auto;\n      width: 100%;\n      max-width: 680px;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      gap: clamp(18px, 3vh, 28px);\n      padding-bottom: clamp(16px, 3vh, 32px);\n    }\n\n    /* 2. Top Logo */\n    .logo-wrap {\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      width: 100%;\n      margin-bottom: clamp(4px, 1.5vh, 14px);\n    }\n\n    .logo-img {\n      width: clamp(180px, 42vw, 250px);\n      height: auto;\n      object-fit: contain;\n      display: block;\n      margin: 0 auto;\n      user-select: none;\n      filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45));\n    }\n\n    /* 3. Main Headline */\n    .headline {\n      margin: 0;\n      max-width: 18ch;\n      font-family: 'Frutiger', 'Frutiger LT Std', 'Segoe UI', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;\n      font-size: clamp(1.65rem, 4.6vw, 2.65rem);\n      font-weight: 700;\n      line-height: 1.18;\n      letter-spacing: -0.015em;\n      color: #ffffff;\n      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);\n    }\n\n    /* 5. Subtext */\n    .subtext {\n      margin: 0;\n      max-width: 40ch;\n      font-family: 'Frutiger', 'Frutiger LT Std', 'Segoe UI', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;\n      font-size: clamp(0.9rem, 2.2vw, 1.08rem);\n      font-weight: 400;\n      line-height: 1.55;\n      color: rgba(206, 203, 212, 0.72);\n    }\n\n    /* 6. Rainbow Divider & Interactive Under-Glow Section */\n    .divider-zone {\n      position: relative;\n      width: 100vw;\n      margin-left: -1.5rem;\n      margin-right: -1.5rem;\n      height: 3px;\n      flex-shrink: 0;\n      z-index: 20;\n    }\n\n    .rainbow-line {\n      position: relative;\n      width: 100%;\n      height: 2.5px;\n      border-radius: 9999px;\n      background-image:\n        url('aprycollanderrainbowline.png'),\n        linear-gradient(90deg, #98ebd0 0%, #9fd7f2 22%, #c8b2eb 48%, #f5c6a5 76%, #f2b4c8 92%, #98ebd0 100%);\n      background-repeat: repeat-x, repeat-x;\n      background-size: 100% 100%, 100% 100%;\n      background-position-x: 0px, 0px;\n      background-position-y: center, center;\n      mix-blend-mode: screen;\n      will-change: background-position-x;\n      z-index: 22;\n    }\n\n    .rainbow-glow-container {\n      position: absolute;\n      top: 2px;\n      left: 0;\n      width: 100%;\n      height: 24vh;\n      pointer-events: none;\n      overflow: hidden;\n      z-index: 15;\n    }\n\n    .rainbow-glow {\n      width: 100%;\n      height: 100%;\n      background-image:\n        url('aprycollanderrainbow.jpg'),\n        linear-gradient(90deg,\n          rgba(152, 235, 208, 0.42),\n          rgba(159, 215, 242, 0.42),\n          rgba(200, 178, 235, 0.42),\n          rgba(245, 198, 165, 0.42),\n          rgba(242, 180, 200, 0.42),\n          rgba(152, 235, 208, 0.42)\n        );\n      background-repeat: repeat-x, repeat-x;\n      background-size: 100% 100%, 100% 100%;\n      background-position-x: 0px, 0px;\n      background-position-y: top, top;\n      mix-blend-mode: screen;\n      will-change: background-position-x;\n      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 28%, rgba(0, 0, 0, 0.12) 60%, rgba(0, 0, 0, 0) 100%);\n      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.45) 28%, rgba(0, 0, 0, 0.12) 60%, rgba(0, 0, 0, 0) 100%);\n    }\n\n    .rainbow-glow-container::after {\n      content: '';\n      position: absolute;\n      inset: 0;\n      background: linear-gradient(to bottom, transparent 0%, rgba(6, 5, 7, 0.45) 35%, rgba(6, 5, 7, 0.88) 72%, #060507 100%);\n      pointer-events: none;\n    }\n\n    /* 7. Bottom Live Clock & Date */\n    .clock-section {\n      position: relative;\n      z-index: 25;\n      width: 100%;\n      padding-top: clamp(20px, 3.8vh, 36px);\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      gap: 6px;\n      user-select: none;\n    }\n\n    .live-clock {\n      margin: 0;\n      font-family: 'Frutiger', 'Frutiger LT Std', 'Segoe UI', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;\n      font-size: clamp(2.1rem, 6.2vw, 3.35rem);\n      font-weight: 300;\n      letter-spacing: 0.02em;\n      line-height: 1.08;\n      background: linear-gradient(90deg, #b8c6e8 0%, #c8bae0 45%, #e6c6b8 100%);\n      -webkit-background-clip: text;\n      background-clip: text;\n      color: transparent;\n      font-variant-numeric: tabular-nums;\n    }\n\n    .live-date {\n      margin: 0;\n      font-family: 'Frutiger', 'Frutiger LT Std', 'Segoe UI', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;\n      font-size: clamp(0.85rem, 2.2vw, 1.05rem);\n      font-weight: 400;\n      letter-spacing: 0.015em;\n      color: rgba(206, 203, 212, 0.72);\n    }\n  <\/style>\n<\/head>\n<body>\n  <!-- 1. Background Layers -->\n  <div class=\"aprycol-bg\" aria-hidden=\"true\"><\/div>\n  <div class=\"aprycol-bg-image\" aria-hidden=\"true\"><\/div>\n\n  <main class=\"page-shell\">\n    <!-- Upper Content Block -->\n    <section class=\"upper-content\">\n      <!-- 2. Top Logo -->\n      <div class=\"logo-wrap\">\n        <img src=\"https://i.postimg.cc/65mJvTP3/aprycol-coloured-glass2026.png\" alt=\"aprycol\" class=\"logo-img\" />\n      <\/div>\n\n      <!-- 3. Main Headline -->\n      <h1 class=\"headline\">We\u2019re temporarily offline for maintenance.<\/h1>\n    <\/section>\n\n    <!-- 6. Rainbow Horizontal Divider & Fading Under-Glow -->\n    <div class=\"divider-zone\" aria-hidden=\"true\">\n      <div id=\"rainbowLine\" class=\"rainbow-line\"><\/div>\n      <div class=\"rainbow-glow-container\">\n        <div id=\"rainbowGlow\" class=\"rainbow-glow\"><\/div>\n      <\/div>\n    <\/div>\n\n    <!-- 7. Bottom Live Clock & Date -->\n    <section class=\"clock-section\" aria-label=\"Current time and date\">\n      <p id=\"liveClock\" class=\"live-clock\">3:16:31 PM<\/p>\n      <p id=\"liveDate\" class=\"live-date\">Sunday, December 27, 2026<\/p>\n    <\/section>\n  <\/main>\n\n  <script>\n    (function () {\n      // --- Interactive cursor-following rainbow line & under-glow ---\n      const rainbowLine = document.getElementById('rainbowLine');\n      const rainbowGlow = document.getElementById('rainbowGlow');\n\n      let targetX = 0;\n      let currentX = 0;\n      const easeFactor = 0.02;\n\n      window.addEventListener('mousemove', (event) => {\n        targetX = event.clientX;\n      }, { passive: true });\n\n      window.addEventListener('touchmove', (event) => {\n        if (event.touches && event.touches.length > 0) {\n          targetX = event.touches[0].clientX;\n        }\n      }, { passive: true });\n\n      function animateRainbow() {\n        currentX += (targetX - currentX) * easeFactor;\n        const posX = `${currentX.toFixed(2)}px`;\n\n        if (rainbowLine) {\n          rainbowLine.style.backgroundPositionX = `${posX}, ${posX}`;\n        }\n        if (rainbowGlow) {\n          rainbowGlow.style.backgroundPositionX = `${posX}, ${posX}`;\n        }\n\n        requestAnimationFrame(animateRainbow);\n      }\n\n      // --- Live Digital Clock & Date ---\n      const clockEl = document.getElementById('liveClock');\n      const dateEl = document.getElementById('liveDate');\n\n      function updateClock() {\n        const now = new Date();\n        if (clockEl) {\n          clockEl.textContent = now.toLocaleTimeString('en-US', {\n            hour: 'numeric',\n            minute: '2-digit',\n            second: '2-digit',\n            hour12: true\n          });\n        }\n        if (dateEl) {\n          dateEl.textContent = now.toLocaleDateString('en-US', {\n            weekday: 'long',\n            month: 'long',\n            day: 'numeric',\n            year: 'numeric'\n          });\n        }\n      }\n\n      updateClock();\n      setInterval(updateClock, 1000);\n\n      window.addEventListener('load', animateRainbow);\n    })();\n  <\/script>\n<\/body>\n<\/html>";
+function showMaintenance(){
+  if(document.getElementById('maintenance'))return;
+  const frame=Object.assign(document.createElement('iframe'),{id:'maintenance',title:'Maintenance',srcdoc:MAINTENANCE});
+  frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100;background:#070609';
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.body.append(frame);
+}
 async function api(path,method='GET',body){
   const r=await fetch(API+path,{method,headers:{'Content-Type':'application/json','X-Gate':gate||'',Authorization:'Bearer '+(token||'')},body:body&&JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
+  if(d.error==='maintenance'){showMaintenance();throw Error('Offline for maintenance.')}
   if(d.error==='gate'){gate=null;localStorage.removeItem('gate');route();throw Error('Please complete the captcha again.')}
   if(d.error==='auth'){token=null;localStorage.removeItem('token');route();throw Error('Please log in.')}
   if(d.error==='contact'){askContact();throw Error('Add an email or phone number to continue.')}
@@ -152,7 +164,8 @@ async function api(path,method='GET',body){
 }
 const contactInput=()=>input('contact','Email or phone number',{required:true,maxLength:200});
 const contactForm=(label,done)=>form(label,[contactInput()],async f=>{await api('/contact','POST',{contact:f.contact.value});f.reset();done()});
-function askContact(){show('contact',h('h2',{textContent:'Add an email or phone number'}),contactForm('Save and continue',route))}
+const birthInput=()=>h('label',{},'Birthday',input('birthday','Birthday',{type:'date',required:true,max:new Date().toISOString().slice(0,10)}));
+function askContact(){show('contact',h('h2',{textContent:'Finish your account'}),form('Save and continue',[contactInput(),birthInput()],async f=>{await api('/contact','POST',{contact:f.elements.contact.value,birthday:f.elements.birthday.value});route()}))}
 function newPass(name,text){
   const i=pass(name,text),hint=h('p',{className:'hint'});
   i.pattern='(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}';i.title='8+ characters, with an uppercase letter, a lowercase letter and a number';
@@ -185,8 +198,8 @@ function captcha(){
 }
 function auth(signup){
   show('auth'+signup,h('h2',{textContent:signup?'Create your Aprycol account':'Log in to Aprycol Accounts'}),
-    form(signup?'Create account':'Log in',[input('username','Username',{required:true,minLength:3,maxLength:30,autocomplete:'username'}),signup?newPass('password','Password'):pass('password','Password'),signup&&contactInput(),signup&&agreement()],async f=>{
-      const r=await api(signup?'/signup':'/login','POST',{username:f.username.value,password:f.password.value,agree:!!f.agree?.checked,contact:f.contact?.value});
+    form(signup?'Create account':'Log in',[input('username','Username',{required:true,minLength:3,maxLength:30,autocomplete:'username'}),signup?newPass('password','Password'):pass('password','Password'),signup&&contactInput(),signup&&birthInput(),signup&&agreement()],async f=>{
+      const r=await api(signup?'/signup':'/login','POST',{username:f.username.value,password:f.password.value,agree:!!f.agree?.checked,contact:f.contact?.value,birthday:f.elements.birthday?.value});
       token=r.token;guest=null;sessionStorage.removeItem('guest');clearTimeout(popTimer);localStorage.setItem('token',token);if(r.recovery)showCode(r.recovery,route);else route()}),
     !onAccounts&&guestForm(),
     !signup&&btn('Forgot password?',()=>go('forgot'),'quiet'),
@@ -253,14 +266,30 @@ const face=p=>p.avatar?h('img',{src:p.avatar,alt:'',className:'face'}):h('span',
 const person=(p,note,...buttons)=>h('div',{className:'opt'},h('span',{className:'who'},face(p),p.name+(note?' · '+note:'')),h('span',{className:'chips'},...buttons));
 const social=(action,body,done)=>async()=>{await api('/social/'+action,'POST',body);await done()};
 const askName=(label,action,done)=>form(label,[input('username','Their username',{required:true,maxLength:30})],async f=>{await api('/social/'+action,'POST',{username:f.elements.username.value});toast('Sent');await done()});
+async function friends(){
+  const d=await api('/social');
+  show('friends',h('h1',{textContent:'Friends'}),h('p',{textContent:'Friends can see each other’s wishlists that have no password.'}),
+    askName('Add friend','friend',friends),
+    ...d.friends.map(p=>p.status==='in'?person(p,'wants to be friends',btn('Accept',social('accept',{kind:'friend',id:p.id},friends),'main'),btn('Decline',social('remove',{kind:'friend',id:p.id},friends)))
+      :person(p,p.status==='out'?'request sent':'',btn(p.status==='out'?'Cancel':'Remove',async()=>{if(p.status==='out'||confirm('Remove this friend?'))await social('remove',{kind:'friend',id:p.id},friends)()}))),
+    !d.friends.length&&h('p',{textContent:'No friends yet.'}),btn('Back',()=>go('')));
+}
+const LIMITS={autofill:'Block AI auto-fill',claim:'Block claiming gifts',friends:'Block adding friends',shared:'Block others’ wishlists'};
 async function family(){
-  const d=await api('/social'),org=d.organizer,mine=org?.id===d.me;
-  const out=id=>social('remove',{id},family);
-  show('family',h('h1',{textContent:'Aprycol Families'}),h('p',{textContent:'Up to 6 people. Family members see each other’s SmartList wishlists that have no password. Claims stay hidden from each list’s maker.'}),
+  const d=await api('/social'),org=d.organizer,mine=org?.id===d.me,out=id=>social('remove',{id},family);
+  const member=p=>{
+    const blocked=(p.blocked||'').split(',');
+    return h('div',{className:'member'},face(p),h('strong',{textContent:p.name}),
+      h('p',{textContent:p.id===p.organizer?'Organizer':p.status==='pending'?'Invite sent':p.minor?'Child':'Adult'}),
+      ...(mine&&p.minor&&p.status==='ok'&&p.id!==d.me?Object.entries(LIMITS).map(([k,t])=>h('label',{className:'opt'},t,h('input',{type:'checkbox',checked:blocked.includes(k),
+        onchange:run(async e=>{await api('/social/block','POST',{id:p.id,service:k,on:e.target.checked});toast('Saved')})}))):[]),
+      mine&&p.id!==d.me&&btn('Remove',async()=>{if(confirm('Remove '+p.name+'?'))await out(p.id)()},'quiet'));
+  };
+  show('family',h('h1',{textContent:'Aprycol Families'}),h('p',{textContent:'Up to 6 people. Members see each other’s wishlists that have no password. Limits end when a child turns 18.'}),
     ...d.invites.map(p=>person(p,'invited you',btn('Join',social('accept',{id:p.id},family),'main'),btn('Decline',out(p.id)))),
-    ...d.family.map(p=>person(p,p.id===p.organizer?'organizer':p.status==='pending'?'invited':'',mine&&p.id!==d.me&&btn('Remove',async()=>{if(confirm('Remove '+p.name+'?'))await out(p.id)()}))),
+    d.family.length&&h('div',{className:'members'},...d.family.map(member)),
     (!org||mine)&&askName(org?'Invite':'Start a family and invite','invite',family),
-    org&&btn(mine?'End family':'Leave family',async()=>{if(confirm(mine?'End this family for everyone?':'Leave this family?'))await out(org.id)()}),
+    org&&btn(mine?'End family':'Leave family',async()=>{if(confirm(mine?'End this family for everyone?':'Leave this family?'))await out(org.id)()},'quiet'),
     btn('Back',()=>go('')));
 }
 async function account(){
@@ -277,6 +306,7 @@ async function account(){
   const controls=[
     me.admin&&btn('📊 Admin analytics',()=>go('admin')),
     btn('👨‍👩‍👧 Aprycol Families',()=>go('family')),
+    btn('👥 Friends',()=>go('friends')),
     btn('Open SmartList',()=>location.assign(MAIN),'main'),
     h('h2',{textContent:'Email or phone'}),contactForm('Save contact',()=>toast('Saved')),
     h('h2',{textContent:'Change password'}),
@@ -330,7 +360,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
@@ -339,7 +369,7 @@ privacy:['Privacy Policy',[
 ['Children','SmartList is not for children under 13.'],...CONTACT]]};
 function legal(key){
   const [title,parts]=DOCS[key];
-  show(key,h('div',{className:'doc'},h('h1',{textContent:title}),h('p',{textContent:'Last updated December 27, 2026'}),
+  show(key,h('div',{className:'doc'},h('h1',{textContent:title}),h('p',{textContent:'Last updated December 28, 2026'}),
     ...parts.flatMap(([a,b])=>[h('h2',{textContent:a}),h('p',{textContent:b})]),btn('Back to SmartList',()=>go(''))));
 }
 const agreement=()=>{const a=(t,k)=>h('a',{href:'#'+k,target:'_blank',textContent:t});
@@ -388,11 +418,31 @@ const route=run(async()=>{
   if(hash==='forgot')return forgot();
   if(hash==='admin'&&token)return admin();
   if(hash==='family'&&token)return family();
+  if(hash==='friends'&&token)return friends();
   return token?account():auth(false);
 });
 const prefs=()=>document.body.classList.toggle('still',!!get(localStorage,'still'));
-addEventListener('hashchange',route);
-matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(!gate)route()});prefs();route();
+let policyOpen=false;
+async function policyCheck(){
+  if(!token||!gate||policyOpen||DOCS[location.hash.slice(1)])return;
+  const p=await api('/policy').catch(()=>null);if(!p?.needed||policyOpen)return;policyOpen=true;
+  const link=(t,k)=>h('a',{href:'#'+k,target:'_blank',textContent:t});
+  const d=h('dialog',{oncancel:e=>e.preventDefault()},h('p',{textContent:'We’ve changed our policies as of '+new Date(p.date+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'long'})+'.'}),
+    h('p',{},link('Terms of Service','terms'),' · ',link('Privacy Policy','privacy')),
+    btn('I agree',async()=>{await api('/policy','POST');d.remove();policyOpen=false},'main'));
+  document.body.append(d);d.showModal();
+}
+const loadPage=async()=>{
+  document.body.classList.add('busy');
+  try{
+    const st=await fetch(API+'/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+    if(st?.online===false)return showMaintenance();
+    await route();
+  }finally{document.body.classList.remove('busy')}
+  policyCheck();
+};
+addEventListener('hashchange',loadPage);
+matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(!gate)route()});prefs();loadPage();
 const tick=()=>{const n=new Date();$('time').textContent=n.toLocaleTimeString('en-US');$('date').textContent=n.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})};
 tick();setInterval(tick,1000);
 let tx=0,x=0,drift=0;addEventListener('pointermove',e=>tx=e.clientX);
