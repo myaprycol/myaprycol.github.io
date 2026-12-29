@@ -138,6 +138,7 @@ main:not(.center)>button{align-self:flex-start}
 .badge-v:hover:after,.badge-a:hover:after{position:absolute;bottom:135%;left:50%;translate:-50% 0;white-space:nowrap;padding:4px 10px;border-radius:8px;background:var(--fg);color:var(--bg);font:500 12px Ubuntu,sans-serif;z-index:30}
 .badge-v:hover:after{content:'Verified account'}.badge-a:hover:after{content:'Aprycol administrator'}.small{text-align:center;font-size:.85rem}
 .fold{border:1px solid var(--edge);border-radius:12px;background:var(--card);padding:6px 14px}.fold summary{color:var(--fg);padding:8px 0}.fold form{padding-bottom:10px}
+.hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin:6px 0}
 </style></head><body class="busy">
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -185,11 +186,18 @@ function showBan(d){
     h('p',{textContent:d.until?'Ban ends '+new Date(d.until*1000).toLocaleString():'This ban has no end date.'}));
   document.getElementById('banned')?.remove();document.body.append(el);
 }
+const askOtp=()=>new Promise(done=>{
+  const i=Object.assign(document.createElement('input'),{placeholder:'6-digit code',inputMode:'numeric',maxLength:7,autocomplete:'one-time-code'}),d=document.createElement('dialog'),f=document.createElement('form'),ok=document.createElement('button'),no=document.createElement('button'),p=document.createElement('p');
+  p.textContent='Enter the code from your authenticator app.';ok.textContent='Verify';no.textContent='Cancel';no.type='button';no.onclick=()=>d.close();
+  f.method='dialog';f.style.cssText='display:flex;flex-direction:column;gap:10px';f.onsubmit=()=>d.returnValue=i.value;f.append(p,i,ok,no);d.append(f);
+  d.onclose=()=>{d.remove();done(d.returnValue)};document.body.append(d);d.showModal();
+});
 async function api(path,method='GET',body){
   const r=await fetch(API+path,{method,headers:{'Content-Type':'application/json','X-Gate':gate||'',Authorization:'Bearer '+(token||'')},body:body&&JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(d.error==='maintenance'){showMaintenance();throw Error('Offline for maintenance.')}
   if(d.error==='banned'){showBan(d);throw Error('This account is banned.')}
+  if(d.error==='otp'){const otp=await askOtp();if(!otp)throw Error('Log in cancelled.');return api(path,method,{...body,otp})}
   if(d.error==='gate'){gate=null;localStorage.removeItem('gate');route();throw Error('Please complete the captcha again.')}
   if(d.error==='auth'){token=null;localStorage.removeItem('token');route();throw Error('Please log in.')}
   if(d.error==='contact'){askContact();throw Error('Add an email or phone number to continue.')}
@@ -252,13 +260,20 @@ let qlTimer;
 function quickCard(){
   const code=h('div',{className:'ql-code',textContent:'······'}),left=h('p'),
     card=h('div',{className:'ql'},h('h2',{textContent:'Aprycol QuickLogin'}),code,left,h('p',{textContent:'Enter this with your username on SmartList. Never share it with anyone.'}));
-  let until=0,busy=false;
+  let until=0,busy=false,secret='',showing=false;
+  const paint=()=>{code.textContent=showing&&secret?secret:'••• •••'};
+  const reveal=on=>{showing=on;paint()};
+  const hold=h('button',{type:'button',textContent:'Hold to show code',className:'hold',onpointerdown:()=>reveal(true),onpointerup:()=>reveal(false),onpointerleave:()=>reveal(false),onpointercancel:()=>reveal(false),
+    onkeydown:e=>{if(e.key===' '||e.key==='Enter')reveal(true)},onkeyup:()=>reveal(false),onblur:()=>reveal(false),oncontextmenu:e=>e.preventDefault()});
+  addEventListener('blur',()=>reveal(false));document.addEventListener('visibilitychange',()=>reveal(false));
+  code.textContent='••• •••';
+  card.insertBefore(hold,left);card.append(h('p',{textContent:'Don’t show the code while sharing or recording your screen.'}));
   const tick=async()=>{
     if(!card.isConnected)return clearInterval(qlTimer);
     if(document.hidden||busy)return;
     if(Date.now()>=until){busy=true;
-      try{const r=await api('/quickcode','POST');code.textContent=r.code.slice(0,3)+' '+r.code.slice(3);until=Date.now()+30000}
-      catch(e){code.textContent='······';until=Date.now()+10000;toast(e.message)}finally{busy=false}}
+      try{const r=await api('/quickcode','POST');secret=r.code.slice(0,3)+' '+r.code.slice(3);paint();until=Date.now()+30000}
+      catch(e){secret='';paint();until=Date.now()+10000;toast(e.message)}finally{busy=false}}
     left.textContent='New code in '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s';
   };
   clearInterval(qlTimer);qlTimer=setInterval(tick,1000);setTimeout(tick,0);return card;
@@ -391,6 +406,22 @@ function banBox(u,done){
 }
 // Each settings form folds under its heading to keep the page short.
 const tidy=a=>{const out=[],l=a.filter(Boolean);for(let i=0;i<l.length;i++){if(l[i].tagName==='H2'&&l[i+1]?.tagName==='FORM')out.push(h('details',{className:'fold'},h('summary',{textContent:l[i].textContent}),l[++i]));else if(l[i].tagName!=='DETAILS')out.push(l[i]);else{l[i].className='fold';out.push(l[i])}}return out};
+const deviceName=ua=>{ua=ua||'';return (/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows PC':/CrOS/.test(ua)?'Chromebook':'Unknown device')+' · '+(/Edg/.test(ua)?'Edge':/Firefox/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'browser')};
+async function security(){
+  const [st,list]=await Promise.all([api('/2fa/status'),api('/devices')]);
+  const pw=()=>input('password','Your password',{type:'password',required:true}),otp=()=>input('code','6-digit code',{required:true,inputMode:'numeric',maxLength:7});
+  const twofa=st.on?[h('p',{textContent:'2FA is on.'}),form('Turn off 2FA',[pw(),otp()],async f=>{await api('/2fa/disable','POST',{password:f.elements.password.value,code:f.elements.code.value});toast('2FA is off');await security()})]
+    :[h('p',{textContent:'Ask for a code from an authenticator app each time you log in.'}),form('Set up 2FA',[pw()],async f=>{
+      const {secret}=await api('/2fa/setup','POST',{password:f.elements.password.value});
+      show('setup2fa',h('h2',{textContent:'Add Aprycol to your authenticator'}),h('p',{textContent:'In Microsoft Authenticator, Google Authenticator or similar, add an account by entering this key.'}),
+        h('code',{className:'code',textContent:secret.match(/.{4}/g).join(' ')}),h('a',{href:'otpauth://totp/Aprycol?secret='+secret+'&issuer=Aprycol',textContent:'On your phone? Tap to add it.'}),
+        form('Turn on 2FA',[otp()],async g=>{const r=await api('/2fa/enable','POST',{code:g.elements.code.value});showCode(r.recovery,security)}),btn('Cancel',security,'quiet'))})];
+  show('security',h('h1',{textContent:'Security'}),h('h2',{textContent:'Two-factor authentication'}),...twofa,
+    h('h2',{textContent:'Your devices'}),...list.map(d=>h('div',{className:'opt'},h('span',{textContent:deviceName(d.agent)+(d.current?' · this device':d.created?' · since '+new Date(d.created*1000).toLocaleDateString():'')}),
+      !d.current&&btn('Log out',async()=>{await api('/devices','POST',{id:d.id});await security()}))),
+    list.length>1&&btn('Log out all other devices',async()=>{if(confirm('Log out every other device?')){await api('/devices','POST',{all:true});await security()}}),
+    btn('Back',()=>go('')));
+}
 async function account(){
   const me=await api('/me').catch(()=>({}));
   const pic=me.avatar?h('img',{src:me.avatar,alt:'Profile picture',className:'avatar'}):h('div',{className:'avatar',textContent:(me.name||'?')[0].toUpperCase()});
@@ -407,6 +438,7 @@ async function account(){
     btn('Aprycol Families',()=>go('family')),
     btn('Profile & privacy',()=>go('profile')),
     btn('Friends',()=>go('friends')),
+    btn('Security: 2FA and devices',()=>go('security')),
     btn('Open SmartList',()=>location.assign(MAIN),'main'),
     h('h2',{textContent:'Email or phone'}),contactForm('Save contact',()=>toast('Saved')),
     h('h2',{textContent:'Change password'}),
@@ -461,7 +493,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages and uploaded files; a family organizer can read the chats of members under 18. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages and uploaded files; a family organizer can read the chats of members under 18. We store the browser and device type of each sign-in so you can manage your devices, and an authenticator secret if you turn on 2FA. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
@@ -519,6 +551,7 @@ const route=run(async()=>{
   if(hash==='forgot')return forgot();
   if(hash==='admin'&&token)return admin();
   if(hash==='family'&&token)return family();
+  if(hash==='security'&&token)return security();
   if(hash==='friends'&&token)return friends();
   if(hash.startsWith('u=')&&token)return profile(hash.slice(2));
   if(hash==='profile'&&token)return editProfile();
