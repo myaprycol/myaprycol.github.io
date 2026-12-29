@@ -106,6 +106,7 @@ main.center:has(.profile){max-width:960px}
 main.center:has(.stats){max-width:820px}.stats{display:flex;flex-direction:column;gap:10px;text-align:left}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .bar{display:grid;grid-template-columns:minmax(60px,30%) 1fr 44px;gap:10px;align-items:center;font-size:.9rem}.bar>div{height:10px;border-radius:9px;background:var(--card)}.bar i{display:block;height:100%;border-radius:9px;background:var(--grad)}.bar strong{text-align:right}
 .face{width:36px;height:36px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--shelf)}.who{display:flex;align-items:center;gap:10px}
+.users{display:flex;flex-direction:column;gap:8px}.users .opt{overflow-wrap:anywhere}
 </style></head><body>
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -215,11 +216,19 @@ function quickCard(){
   };
   clearInterval(qlTimer);qlTimer=setInterval(tick,1000);setTimeout(tick,0);return card;
 }
+let adm='';
 async function admin(){
-  const d=await api('/admin');
+  if(!adm)return unlockAdmin();
+  let d;
+  try{d=await api('/admin/data','POST',{adm})}catch(e){if(/authenticator/.test(e.message)){adm='';return unlockAdmin()}throw e}
   const bars=rows=>{const top=Math.max(1,...rows.map(r=>r[1]));return rows.length?rows.map(([label,n])=>{const fill=h('i');fill.style.width=n/top*100+'%';
     return h('div',{className:'bar'},h('span',{textContent:label}),h('div',{},fill),h('strong',{textContent:n}))}):[h('p',{textContent:'No data yet.'})]};
   const series=kind=>Array.from({length:14},(_,i)=>{const day=new Date(Date.now()-i*864e5).toISOString().slice(0,10);return [day.slice(5),d.days.find(r=>r.day===day&&r.kind===kind)?.n||0]});
+  const list=h('div',{className:'users'}),search=input('search','Search accounts');
+  const draw=()=>list.replaceChildren(...d.users.filter(u=>(u.name+' '+(u.contact||'')).toLowerCase().includes(search.value.toLowerCase())).map(u=>
+    h('div',{className:'opt'},h('span',{},h('strong',{textContent:u.name}),h('br'),u.contact||'No email or phone',u.banned?' · Banned':u.admin?' · Admin':''),
+      !u.admin&&btn(u.banned?'Unban':'Ban',async()=>{if(!u.banned&&!confirm('Ban '+u.name+'?'))return;await api('/admin/ban','POST',{adm,user:u.id,banned:!u.banned});await admin()})||'')));
+  search.oninput=draw;draw();
   show('admin',h('div',{className:'stats'},h('h1',{textContent:'Analytics'}),
     h('div',{className:'tiles'},...Object.entries(d.totals).map(([k,v])=>h('div',{className:'ql'},h('div',{className:'ql-code',textContent:v}),h('p',{textContent:k})))),
     h('h2',{textContent:'Logins per day'}),...bars(series('login')),
@@ -227,7 +236,18 @@ async function admin(){
     h('h2',{textContent:'Visits per day'}),...bars(series('visit')),
     h('h2',{textContent:'Visits by region, last 30 days'}),...bars(d.regions.map(r=>[r.region,r.n])),
     h('p',{textContent:'A visit is one passed captcha, about one per device every 8 hours. Days are in UTC.'}),
-    btn('Back',()=>go(''))));
+    h('h2',{textContent:'Accounts ('+d.users.length+')'}),search,list,
+    btn('Lock admin',()=>{adm='';go('')}),btn('Back',()=>go(''))));
+}
+async function unlockAdmin(){
+  const st=await api('/admin/status','POST');
+  const setup=st.enrolled?[]:[h('p',{textContent:'In Microsoft Authenticator, tap +, choose Other account, then Enter code manually. Use any name and this key:'}),
+    h('code',{className:'code',textContent:st.secret.match(/.{4}/g).join(' ')}),
+    h('a',{href:'otpauth://totp/Aprycol%20Admin?secret='+st.secret+'&issuer=Aprycol',textContent:'On your phone? Tap to add it.'})];
+  show('unlock',h('h2',{textContent:st.enrolled?'Enter your authenticator code':'Set up your authenticator'}),...setup,
+    form('Unlock',[input('code','6-digit code',{required:true,inputMode:'numeric',maxLength:7,autocomplete:'one-time-code'})],async f=>{
+      adm=(await api('/admin/verify','POST',{code:f.elements.code.value})).adm;await admin()}),
+    btn('Back',()=>go('')));
 }
 const face=p=>p.avatar?h('img',{src:p.avatar,alt:'',className:'face'}):h('span',{className:'face',textContent:p.name[0].toUpperCase()});
 const person=(p,note,...buttons)=>h('div',{className:'opt'},h('span',{className:'who'},face(p),p.name+(note?' · '+note:'')),h('span',{className:'chips'},...buttons));
@@ -310,7 +330,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
