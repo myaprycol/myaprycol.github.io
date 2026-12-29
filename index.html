@@ -117,11 +117,28 @@ body.busy::after{content:'';position:fixed;top:calc(50% - 24px);left:calc(50% - 
 .mutuals{display:flex;align-items:center}.mutuals .face{width:28px;height:28px;margin-right:-8px;border:2px solid var(--bg)}.mutuals p{margin-left:16px;font-size:.85rem}
 .ig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.ig-grid button{aspect-ratio:1;border-radius:4px;background:var(--shelf) center/cover;display:flex;align-items:flex-end;padding:8px;font-weight:700;overflow:hidden}.empty{text-align:center;padding:28px;border-top:1px solid var(--edge)}main.center:has(.ig){max-width:600px}
 .badge-v{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:5px;border-radius:50%;background:#1d8cf8;color:#fff;font-size:12px;vertical-align:middle}.badge-a{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin-left:5px;border-radius:50%;background:conic-gradient(from 200deg,#d9b8f0,#b9e0f2,#b8f0c4,#f1e3b0,#f5c6a5,#f2b4c8,#d9b8f0);color:#17131c;font-size:12px;font-weight:700;vertical-align:middle;box-shadow:inset 0 1px 2px #fff,0 0 8px #c8b2eb80}
+/* clean design layer */
+body:before,body:after{display:none}
+button,input,select,textarea{border-radius:10px;box-shadow:none}
+button:hover{border-color:var(--muted);transform:none}
+header{border-bottom:1px solid var(--edge);padding-block:14px}
+main:not(.center){max-width:1120px}main{gap:16px}
+h1{font-size:1.6rem;font-weight:700;letter-spacing:-.01em}h2{font-size:1rem}
+.shelf{gap:16px}.slot{padding:0;border:0}
+.book{aspect-ratio:4/5;border-radius:12px;box-shadow:none;padding:14px;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:2px}
+.book:hover{transform:translateY(-3px)}.book small{font-weight:400;opacity:.75;font-size:.8rem}
+.gift,.member,.opt{border-radius:12px}
+.float{display:none}.stage .frame{transform:none}.shine{animation:none;background:none;color:var(--fg);-webkit-text-fill-color:var(--fg)}
+nav a{background:none;border:0;color:var(--muted);box-shadow:none}
+.pbanner{width:100%;aspect-ratio:3/1;border-radius:14px;background:var(--shelf) center/cover}
+.pbanner+.ig-top{margin-top:-52px;padding-left:14px;align-items:flex-end}
+.ig{width:100%;max-width:600px;margin:0 auto}
+main:not(.center)>button{align-self:flex-start}
 </style></head><body class="busy">
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
 <footer><div id="time"></div><div id="date"></div></footer>
-<nav><a href="#terms"><span aria-hidden="true">📄</span>Terms of Service</a><a href="#privacy"><span aria-hidden="true">🔒</span>Privacy Policy</a><a href="https://status.aprycol.com"><span aria-hidden="true">🟢</span>Status</a></nav><div id="toast" role="status"></div>
+<nav><a href="#terms">Terms of Service</a><a href="#privacy">Privacy Policy</a><a href="https://status.aprycol.com">Status</a></nav><div id="toast" role="status"></div>
 <script>
 const API='https://smartlist-api.evnhck-32.workers.dev';
 const SITEKEY='3b16925a-385e-4e90-be04-979a440c28b2';
@@ -306,12 +323,12 @@ async function profile(name){
   const main=p.self?btn('Edit profile',()=>location.assign(ACCOUNTS+'#profile')):p.blocked?false
     :p.status==='friends'?btn('Friends ✓',unfriend):p.status==='sent'?btn('Requested',unfriend):btn(p.status==='incoming'?'Accept request':'Add friend',add,'main');
   show('u'+name,h('div',{className:'ig'},
-    h('div',{className:'ig-top'},face(p),h('div',{className:'ig-stats'},stat(p.lists?.length||0,'wishlists'),stat(p.count||0,'friends'),stat(p.mutual?.length||0,'mutual'))),
+    (p.banner||p.self)&&(()=>{const b=h('div',{className:'pbanner'});if(p.banner)b.style.backgroundImage='url("'+p.banner+'")';return b})(),
+    h('div',{className:'ig-top'},face(p),h('div',{className:'ig-stats'},stat(p.count||0,'friends'),stat(p.mutual?.length||0,'mutual'))),
     h('div',{},h('strong',{},p.display||p.name,...mark(p.name)),h('p',{textContent:'@'+p.name}),p.bio&&h('p',{className:'bio',textContent:p.bio})),
     h('div',{className:'chips'},main,btn('Share profile',share)),
     p.mutual?.length&&h('div',{className:'mutuals'},...p.mutual.slice(0,4).map(face),h('p',{textContent:'Friends with '+p.mutual.slice(0,3).map(m=>m.name).join(', ')+(p.mutual.length>3?' and '+(p.mutual.length-3)+' more':'')})),
-    p.lists?.length?h('div',{className:'ig-grid'},...p.lists.map(l=>{const t=h('button',{textContent:l.name,onclick:()=>location.assign(MAIN+'#list='+l.id)});if(l.thumb)t.style.backgroundImage='linear-gradient(#0000 40%,#000b),url("'+l.thumb+'")';return t}))
-      :h('p',{className:'empty',textContent:p.blocked?'You blocked this person.':p.private?'🔒 This account is private.':p.self||p.status==='friends'?'No wishlists yet.':'Add as a friend to see wishlists.'}),
+    (p.blocked||p.private)&&h('p',{className:'empty',textContent:p.blocked?'You blocked this person.':'This account is private.'}),
     !p.self&&h('details',{},h('summary',{textContent:'Block or report'}),
       btn(p.blocked?'Unblock':'Block',async()=>{if(p.blocked||confirm('Block '+p.name+'?')){await api(url+(p.blocked?'/unblock':'/block'),'POST');await reload()}}),
       form('Send report',[input('reason','What happened?',{required:true,maxLength:500})],async f=>{await api(url+'/report','POST',{reason:f.elements.reason.value});f.reset();toast('Report sent')})),
@@ -346,6 +363,10 @@ async function editProfile(){
   show('editprofile',h('h1',{textContent:'Public profile'}),h('p',{textContent:'Public profiles can be seen by any signed-in user. Private ones only by friends.'}),
     form('Save profile',[input('display','Name',{value:p.display||'',maxLength:40}),input('bio','Bio',{value:p.bio||'',maxLength:300}),h('label',{className:'opt'},'Public account',pub),h('label',{className:'opt'},'Hide mutual friends on my profile',hide),h('label',{className:'opt'},'Remove me from Quick Add',noq)],async f=>{
       await api('/profile/save','POST',{display:f.elements.display.value,bio:f.elements.bio.value,public:pub.checked,hidemutual:hide.checked,noquick:noq.checked});toast('Saved')}),
+    h('label',{className:'opt'},'Profile banner',(()=>{const file=h('input',{type:'file',accept:'image/*'});
+      file.onchange=run(async()=>{const img=await createImageBitmap(file.files[0]),c=h('canvas',{width:900,height:300}),g=c.getContext('2d'),k=Math.max(900/img.width,300/img.height);
+        g.drawImage(img,(900-img.width*k)/2,(300-img.height*k)/2,img.width*k,img.height*k);await api('/banner','POST',{image:c.toDataURL('image/jpeg',.8)});toast('Banner saved')});return file})()),
+    p.banner&&btn('Remove banner',async()=>{await api('/banner','POST',{image:''});await editProfile()}),
     btn('View my profile',()=>go('u='+p.name)),
     btn('Copy profile link',async()=>{await navigator.clipboard.writeText(ACCOUNTS+'#u='+p.name);toast('Link copied')}),
     btn('Back',()=>go('')));
@@ -376,10 +397,10 @@ async function account(){
   const profile=h('section',{className:'profile'},pic,h('h2',{textContent:me.name||''}),h('p',{textContent:me.contact||'No email or phone yet'}),
     h('label',{className:'upload'},'Change picture',file));
   const controls=[
-    me.admin&&btn('📊 Admin analytics',()=>go('admin')),
-    btn('👨‍👩‍👧 Aprycol Families',()=>go('family')),
-    btn('🪪 Public profile',()=>go('profile')),
-    btn('👥 Friends',()=>go('friends')),
+    me.admin&&btn('Admin analytics',()=>go('admin')),
+    btn('Aprycol Families',()=>go('family')),
+    btn('Public profile',()=>go('profile')),
+    btn('Friends',()=>go('friends')),
     btn('Open SmartList',()=>location.assign(MAIN),'main'),
     h('h2',{textContent:'Email or phone'}),contactForm('Save contact',()=>toast('Saved')),
     h('h2',{textContent:'Change password'}),
