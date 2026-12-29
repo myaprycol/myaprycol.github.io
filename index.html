@@ -116,6 +116,7 @@ body.busy::after{content:'';position:fixed;top:calc(50% - 24px);left:calc(50% - 
 .ig-stats{flex:1;display:flex;justify-content:space-around;text-align:center}.ig-stats div{display:flex;flex-direction:column;font-size:.85rem}.ig-stats strong{font-size:1.3rem}.bio{white-space:pre-wrap;color:var(--fg)}
 .mutuals{display:flex;align-items:center}.mutuals .face{width:28px;height:28px;margin-right:-8px;border:2px solid var(--bg)}.mutuals p{margin-left:16px;font-size:.85rem}
 .ig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.ig-grid button{aspect-ratio:1;border-radius:4px;background:var(--shelf) center/cover;display:flex;align-items:flex-end;padding:8px;font-weight:700;overflow:hidden}.empty{text-align:center;padding:28px;border-top:1px solid var(--edge)}main.center:has(.ig){max-width:600px}
+.badge-v{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:5px;border-radius:50%;background:#1d8cf8;color:#fff;font-size:12px;vertical-align:middle}.badge-a{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin-left:5px;border-radius:50%;background:conic-gradient(from 200deg,#d9b8f0,#b9e0f2,#b8f0c4,#f1e3b0,#f5c6a5,#f2b4c8,#d9b8f0);color:#17131c;font-size:12px;font-weight:700;vertical-align:middle;box-shadow:inset 0 1px 2px #fff,0 0 8px #c8b2eb80}
 </style></head><body class="busy">
 <header id="top"></header><main id="app"></main>
 <div id="bar" aria-hidden="true"><div id="line"></div><div id="glow"></div></div>
@@ -210,8 +211,8 @@ function captcha(){
 }
 function auth(signup){
   show('auth'+signup,h('h2',{textContent:signup?'Create your Aprycol account':'Log in to Aprycol Accounts'}),
-    form(signup?'Create account':'Log in',[input('username','Username',{required:true,minLength:3,maxLength:30,autocomplete:'username'}),signup?newPass('password','Password'):pass('password','Password'),signup&&contactInput(),signup&&birthInput(),signup&&agreement()],async f=>{
-      const r=await api(signup?'/signup':'/login','POST',{username:f.username.value,password:f.password.value,agree:!!f.agree?.checked,contact:f.contact?.value,birthday:f.elements.birthday?.value});
+    form(signup?'Create account':'Log in',[input('username','Username',{required:true,minLength:3,maxLength:30,autocomplete:'username'}),signup?newPass('password','Password'):pass('password','Password'),signup&&contactInput(),signup&&birthInput(),signup&&get(sessionStorage,'ref')&&h('p',{textContent:get(sessionStorage,'ref')+' will see that you joined with their link.'}),signup&&agreement()],async f=>{
+      const r=await api(signup?'/signup':'/login','POST',{username:f.username.value,password:f.password.value,agree:!!f.agree?.checked,contact:f.contact?.value,ref:get(sessionStorage,'ref'),birthday:f.elements.birthday?.value});
       token=r.token;guest=null;sessionStorage.removeItem('guest');clearTimeout(popTimer);localStorage.setItem('token',token);if(r.recovery)showCode(r.recovery,route);else route()}),
     !onAccounts&&guestForm(),
     !signup&&btn('Forgot password?',()=>go('forgot'),'quiet'),
@@ -252,6 +253,7 @@ async function admin(){
   const list=h('div',{className:'users'}),search=input('search','Search accounts');
   const draw=()=>list.replaceChildren(...d.users.filter(u=>(u.name+' '+(u.contact||'')).toLowerCase().includes(search.value.toLowerCase())).map(u=>
     h('div',{className:'opt'},h('span',{},h('strong',{textContent:u.name}),h('br'),u.contact||'No email or phone',u.banned?' · Banned':u.admin?' · Admin':''),
+      btn(u.verified?'Remove verified':'Verify',async()=>{await api('/admin/badge','POST',{adm,user:u.id,verified:!u.verified});await admin()}),
       !u.admin&&btn(u.banned?'Unban':'Ban',async()=>{if(!u.banned)return banBox(u,admin);await api('/admin/ban','POST',{adm,user:u.id,banned:false});await admin()})||'')));
   search.oninput=draw;draw();
   show('admin',h('div',{className:'stats'},h('h1',{textContent:'Analytics'}),
@@ -275,16 +277,20 @@ async function unlockAdmin(){
       adm=(await api('/admin/verify','POST',{code:f.elements.code.value})).adm;await admin()}),
     btn('Back',()=>go('')));
 }
+let BADGES={};
+const mark=name=>{const b=BADGES[name]||{};return [b.verified&&!b.admin&&h('span',{className:'badge-v',textContent:'✓',title:'Verified account'}),b.admin&&h('span',{className:'badge-a',textContent:'✓',title:'Aprycol administrator',role:'img',ariaLabel:'Aprycol administrator'})].filter(Boolean)};
 const face=p=>p.avatar?h('img',{src:p.avatar,alt:'',className:'face'}):h('span',{className:'face',textContent:p.name[0].toUpperCase()});
-const person=(p,note,...buttons)=>h('div',{className:'opt'},h('span',{className:'who'},face(p),p.name+(note?' · '+note:'')),h('span',{className:'chips'},...buttons));
+const person=(p,note,...buttons)=>h('div',{className:'opt'},h('span',{className:'who'},face(p),p.name,...mark(p.name),note?' · '+note:''),h('span',{className:'chips'},...buttons));
 const social=(action,body,done)=>async()=>{await api('/social/'+action,'POST',body);await done()};
 const askName=(label,action,done)=>form(label,[input('username','Their username',{required:true,maxLength:30})],async f=>{await api('/social/'+action,'POST',{username:f.elements.username.value});toast('Sent');await done()});
 async function friends(){
-  const d=await api('/social'),act=(a,p)=>social(a,{kind:'friend',id:p.id},friends),open=p=>btn('Profile',()=>go('u='+p.name),'quiet');
+  const d=await api('/social'),refs=await api('/referrals').catch(()=>[]),act=(a,p)=>social(a,{kind:'friend',id:p.id},friends),open=p=>btn('Profile',()=>go('u='+p.name),'quiet');
   const group=(title,rows)=>rows.length?[h('h2',{textContent:title+' ('+rows.length+')'}),...rows]:[];
   const by=st=>d.friends.filter(p=>p.status===st).sort((a,b)=>a.name.localeCompare(b.name));
   show('friends',h('h1',{textContent:'Friends'}),h('p',{textContent:'Friends see each other’s wishlists that have no password.'}),
     btn('My profile',async()=>go('u='+(await api('/me')).name)),
+    btn('Copy my referral link',async()=>{await navigator.clipboard.writeText(MAIN+'?ref='+(await api('/me')).name);toast('Link copied')}),
+    ...group('Joined with your link',[].concat(refs||[]).filter(r=>r.name).map(r=>h('div',{className:'opt'},h('span',{textContent:r.name+' made an account using your link!'}),btn('Profile',()=>go('u='+r.name),'quiet')))),
     ...group('Quick Add',(d.quick||[]).map(p=>person(p,p.mutual?p.mutual+' mutual':'Public account',open(p),btn('+ Add',async()=>{await api('/social/friend','POST',{username:p.name});toast('Request sent');await friends()},'main')))),
     ...group('Requests',by('in').map(p=>person(p,'',open(p),btn('Accept',act('accept',p),'main'),btn('Decline',act('remove',p))))),
     ...group('Your friends',by('ok').map(p=>person(p,'',open(p),btn('Remove',async()=>{if(confirm('Remove this friend?'))await act('remove',p)()},'quiet')))),
@@ -301,7 +307,7 @@ async function profile(name){
     :p.status==='friends'?btn('Friends ✓',unfriend):p.status==='sent'?btn('Requested',unfriend):btn(p.status==='incoming'?'Accept request':'Add friend',add,'main');
   show('u'+name,h('div',{className:'ig'},
     h('div',{className:'ig-top'},face(p),h('div',{className:'ig-stats'},stat(p.lists?.length||0,'wishlists'),stat(p.count||0,'friends'),stat(p.mutual?.length||0,'mutual'))),
-    h('div',{},h('strong',{textContent:p.display||p.name}),h('p',{textContent:'@'+p.name}),p.bio&&h('p',{className:'bio',textContent:p.bio})),
+    h('div',{},h('strong',{},p.display||p.name,...mark(p.name)),h('p',{textContent:'@'+p.name}),p.bio&&h('p',{className:'bio',textContent:p.bio})),
     h('div',{className:'chips'},main,btn('Share profile',share)),
     p.mutual?.length&&h('div',{className:'mutuals'},...p.mutual.slice(0,4).map(face),h('p',{textContent:'Friends with '+p.mutual.slice(0,3).map(m=>m.name).join(', ')+(p.mutual.length>3?' and '+(p.mutual.length-3)+' more':'')})),
     p.lists?.length?h('div',{className:'ig-grid'},...p.lists.map(l=>{const t=h('button',{textContent:l.name,onclick:()=>location.assign(MAIN+'#list='+l.id)});if(l.thumb)t.style.backgroundImage='linear-gradient(#0000 40%,#000b),url("'+l.thumb+'")';return t}))
@@ -427,7 +433,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
@@ -496,16 +502,19 @@ async function policyCheck(){
   if(!token||!gate||policyOpen||DOCS[location.hash.slice(1)])return;
   const p=await api('/policy').catch(()=>null);if(!p?.needed||policyOpen)return;policyOpen=true;
   const link=(t,k)=>h('a',{href:'#'+k,target:'_blank',textContent:t});
-  const d=h('dialog',{oncancel:e=>e.preventDefault()},h('p',{textContent:'We’ve changed our policies as of '+new Date(p.date+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'long'})+'.'}),
+  const d=h('dialog',{oncancel:e=>e.preventDefault()},h('p',{textContent:'We’ve changed our policies as of '+new Date(p.date.slice(0,10)+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'long'})+'.'}),
     h('p',{},link('Terms of Service','terms'),' · ',link('Privacy Policy','privacy')),
     btn('I agree',async()=>{await api('/policy','POST');d.remove();policyOpen=false},'main'));
   document.body.append(d);d.showModal();
 }
+const referral=new URLSearchParams(location.search).get('ref');
+if(referral&&/^[a-z0-9_.-]{3,30}$/i.test(referral)){sessionStorage.setItem('ref',referral);if(!token&&!location.hash)history.replaceState(null,'',location.pathname+location.search+'#signup')}
 const loadPage=async()=>{
   document.body.classList.add('busy');
   try{
     const st=await fetch(API+'/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
     if(st?.online===false)return showMaintenance();
+    if(token&&gate)BADGES=await api('/badges').catch(()=>({}));
     await route();
   }finally{document.body.classList.remove('busy')}
   policyCheck();
