@@ -315,6 +315,9 @@ async function unlockAdmin(){
 }
 let BADGES={};
 const mark=name=>{const b=BADGES[name]||{};return [b.verified&&!b.admin&&h('span',{className:'badge-v',textContent:'✓'}),b.admin&&h('span',{className:'badge-a',textContent:'✓',role:'img',ariaLabel:'Aprycol administrator'})].filter(Boolean)};
+const memberFor=since=>{const t=Date.parse(since);if(!t)return false;
+  const days=Math.max(0,Math.floor((Date.now()-t)/864e5)),n=(x,u)=>x+' '+u+(x===1?'':'s');
+  return h('p',{textContent:'Member for '+(days<1?'less than a day':days<31?n(days,'day'):days<365?n(Math.floor(days/30.44),'month'):n(Math.floor(days/365.25),'year'))})};
 const face=p=>p.avatar?h('img',{src:p.avatar,alt:'',className:'face'}):h('span',{className:'face',textContent:p.name[0].toUpperCase()});
 const person=(p,note,...buttons)=>h('div',{className:'opt'},h('span',{className:'who'},face(p),p.name,...mark(p.name),note?' · '+note:''),h('span',{className:'chips'},...buttons));
 const social=(action,body,done)=>async()=>{await api('/social/'+action,'POST',body);await done()};
@@ -344,7 +347,7 @@ async function profile(name){
   show('u'+name,h('div',{className:'ig'},
     (p.banner||p.self)&&(()=>{const b=h('div',{className:'pbanner'});if(p.banner)b.style.backgroundImage='url("'+p.banner+'")';return b})(),
     h('div',{className:'ig-top'},face(p),h('div',{className:'ig-stats'},stat(p.count||0,'friends'),stat(p.mutual?.length||0,'mutual'))),
-    h('div',{},h('strong',{},p.display||p.name,...mark(p.name)),h('p',{textContent:'@'+p.name}),p.bio&&h('p',{className:'bio',textContent:p.bio})),
+    h('div',{},h('strong',{},p.display||p.name,...mark(p.name)),h('p',{textContent:'@'+p.name}),memberFor(p.since),p.bio&&h('p',{className:'bio',textContent:p.bio})),
     h('div',{className:'chips'},main,btn('Share profile',share)),
     p.mutual?.length&&h('div',{className:'mutuals'},...p.mutual.slice(0,4).map(face),h('p',{textContent:'Friends with '+p.mutual.slice(0,3).map(m=>m.name).join(', ')+(p.mutual.length>3?' and '+(p.mutual.length-3)+' more':'')})),
     (p.blocked||p.private)&&h('p',{className:'empty',textContent:p.blocked?'You blocked this person.':'This account is private.'}),
@@ -431,7 +434,7 @@ async function account(){
     g.fillStyle='#fff';g.fillRect(0,0,256,256);g.drawImage(b,(b.width-n)/2,(b.height-n)/2,n,n,0,0,256,256);
     await api('/avatar','POST',{image:c.toDataURL('image/jpeg',.85)});toast('Picture saved');await account();
   });
-  const profile=h('section',{className:'profile'},pic,h('h2',{textContent:me.name||''}),h('p',{textContent:me.contact||'No email or phone yet'}),
+  const profile=h('section',{className:'profile'},pic,h('h2',{textContent:me.name||''}),memberFor(me.since),h('p',{textContent:me.contact||'No email or phone yet'}),
     h('label',{className:'upload'},'Change picture',file));
   const controls=[
     me.admin&&btn('Admin analytics',()=>go('admin')),
@@ -493,7 +496,7 @@ terms:['Terms of Service',[
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages and uploaded files; a family organizer can read the chats of members under 18. We store the browser and device type of each sign-in so you can manage your devices, and an authenticator secret if you turn on 2FA. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages, photos and uploaded files, read receipts, typing activity and when you were last online (you can hide your online status); a family organizer can read the chats of members under 18. We store the browser and device type of each sign-in so you can manage your devices, and an authenticator secret if you turn on 2FA. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
