@@ -152,10 +152,11 @@ button,.tile,.gift{transition:transform .2s,filter .2s}button:active,.tile:activ
 body:has(#dock){padding-bottom:86px!important}body:has(#dock) #toast{bottom:96px}
 .appgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .crop{width:100%;touch-action:none;cursor:grab;border-radius:12px}.crop.round{border-radius:50%;max-width:260px;align-self:center}
+.code{white-space:pre-wrap}
 </style>
 <script>
-const ICONPATH={Home:'M3 11l9-8 9 8v9h-6v-6H9v6H3z',SmartList:'M4 5h4v14H4zM10 5h4v14h-4zM16 6l4-1 2 13-4 1z',Skychat:'M4 5h16v11H9l-5 4z',Account:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-9 16-9 16 0',Apps:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01'};
-const APPURL={Home:'https://aprycol.com',SmartList:'https://smartlist.aprycol.com',Skychat:'https://skychat.aprycol.com',Account:'https://myaccounts.aprycol.com'};
+const ICONPATH={Home:'M3 11l9-8 9 8v9h-6v-6H9v6H3z',SmartList:'M4 5h4v14H4zM10 5h4v14h-4zM16 6l4-1 2 13-4 1z',Skychat:'M4 5h16v11H9l-5 4z',Account:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-9 16-9 16 0',Apps:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',Authenticator:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',Maps:'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 10h.01'};
+const APPURL={Home:'https://aprycol.com',SmartList:'https://smartlist.aprycol.com',Skychat:'https://skychat.aprycol.com',Account:'https://myaccounts.aprycol.com',Authenticator:'https://authenticator.aprycol.com',Maps:'https://maps.aprycol.com'};
 const icon=(label,d)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>';b.append(label);return b};
 function aprycolApps(){
   const d=document.createElement('dialog'),g=document.createElement('div'),h=document.createElement('h2');h.textContent='Aprycol apps';g.className='appgrid';
@@ -163,7 +164,7 @@ function aprycolApps(){
   const x=document.createElement('button');x.type='button';x.textContent='Close';x.onclick=()=>d.close();d.onclose=()=>d.remove();d.append(h,g,x);document.body.append(d);d.showModal();
 }
 if(!window.OWN_DOCK)addEventListener('DOMContentLoaded',()=>{const bar=document.createElement('div');bar.id='dock';
-  for(const n of Object.keys(ICONPATH)){const b=icon(n,ICONPATH[n]);if(APPURL[n]&&new URL(APPURL[n]).hostname===location.hostname)b.className='on';b.onclick=()=>n==='Apps'?aprycolApps():location.assign(APPURL[n]);bar.append(b)}document.body.append(bar)});
+  for(const n of Object.keys(ICONPATH).filter(n=>n!=='Maps'&&n!=='Authenticator')){const b=icon(n,ICONPATH[n]);if(APPURL[n]&&new URL(APPURL[n]).hostname===location.hostname)b.className='on';b.onclick=()=>n==='Apps'?aprycolApps():location.assign(APPURL[n]);bar.append(b)}document.body.append(bar)});
 </script>
 </head><body class="busy">
 <header id="top"></header><main id="app"></main>
@@ -213,8 +214,8 @@ function showBan(d){
   document.getElementById('banned')?.remove();document.body.append(el);
 }
 const askOtp=()=>new Promise(done=>{
-  const i=Object.assign(document.createElement('input'),{placeholder:'6-digit code',inputMode:'numeric',maxLength:7,autocomplete:'one-time-code'}),d=document.createElement('dialog'),f=document.createElement('form'),ok=document.createElement('button'),no=document.createElement('button'),p=document.createElement('p');
-  p.textContent='Enter the code from your authenticator app.';ok.textContent='Verify';no.textContent='Cancel';no.type='button';no.onclick=()=>d.close();
+  const i=Object.assign(document.createElement('input'),{placeholder:'Code or backup code',maxLength:24,autocomplete:'one-time-code'}),d=document.createElement('dialog'),f=document.createElement('form'),ok=document.createElement('button'),no=document.createElement('button'),p=document.createElement('p');
+  p.textContent='Enter the code from your authenticator app or email, or one of your backup codes.';ok.textContent='Verify';no.textContent='Cancel';no.type='button';no.onclick=()=>d.close();
   f.method='dialog';f.style.cssText='display:flex;flex-direction:column;gap:10px';f.onsubmit=()=>d.returnValue=i.value;f.append(p,i,ok,no);d.append(f);
   d.onclose=()=>{d.remove();done(d.returnValue)};document.body.append(d);d.showModal();
 });
@@ -380,6 +381,7 @@ async function profile(name){
     p.mutual?.length&&h('div',{className:'mutuals'},...p.mutual.slice(0,4).map(face),h('p',{textContent:'Friends with '+p.mutual.slice(0,3).map(m=>m.name).join(', ')+(p.mutual.length>3?' and '+(p.mutual.length-3)+' more':'')})),
     (p.blocked||p.private)&&h('p',{className:'empty',textContent:p.blocked?'You blocked this person.':'This account is private.'}),
     !p.self&&h('details',{},h('summary',{textContent:'Block or report'}),
+      btn(p.silent?'Remove silent block':'Silent block',async()=>{await api(url+(p.silent?'/unblock':'/silent'),'POST');toast('Saved');await reload()}),
       btn(p.blocked?'Unblock':'Block',async()=>{if(p.blocked||confirm('Block '+p.name+'?')){await api(url+(p.blocked?'/unblock':'/block'),'POST');await reload()}}),
       form('Send report',[input('reason','What happened?',{required:true,maxLength:500})],async f=>{await api(url+'/report','POST',{reason:f.elements.reason.value});f.reset();toast('Report sent')})),
     btn('Back',()=>go('friends'),'quiet')));
@@ -441,13 +443,18 @@ const deviceName=ua=>{ua=ua||'';return (/iPhone/.test(ua)?'iPhone':/iPad/.test(u
 async function security(){
   const [st,list]=await Promise.all([api('/2fa/status'),api('/devices')]);
   const pw=()=>input('password','Your password',{type:'password',required:true}),otp=()=>input('code','6-digit code',{required:true,inputMode:'numeric',maxLength:7});
-  const twofa=st.on?[h('p',{textContent:'2FA is on.'}),form('Turn off 2FA',[pw(),otp()],async f=>{await api('/2fa/disable','POST',{password:f.elements.password.value,code:f.elements.code.value});toast('2FA is off');await security()})]
+  const twofa=st.on?[h('p',{textContent:'2FA is on ('+(st.email?'email codes':'authenticator app')+').'}),form('Turn off 2FA',st.email?[pw()]:[pw(),otp()],async f=>{await api('/2fa/disable','POST',{password:f.elements.password.value,code:f.elements.code?.value});toast('2FA is off');await security()})]
     :[h('p',{textContent:'Ask for a code from an authenticator app each time you log in.'}),form('Set up 2FA',[pw()],async f=>{
       const {secret}=await api('/2fa/setup','POST',{password:f.elements.password.value});
       show('setup2fa',h('h2',{textContent:'Add Aprycol to your authenticator'}),h('p',{textContent:'In Microsoft Authenticator, Google Authenticator or similar, add an account by entering this key.'}),
         h('code',{className:'code',textContent:secret.match(/.{4}/g).join(' ')}),h('a',{href:'otpauth://totp/Aprycol?secret='+secret+'&issuer=Aprycol',textContent:'On your phone? Tap to add it.'}),
         form('Turn on 2FA',[otp()],async g=>{const r=await api('/2fa/enable','POST',{code:g.elements.code.value});showCode(r.recovery,security)}),btn('Cancel',security,'quiet'))})];
   show('security',h('h1',{textContent:'Security'}),h('h2',{textContent:'Two-factor authentication'}),...twofa,
+    !st.on&&st.canEmail&&form('Use email codes instead',[pw()],async f=>{await api('/2fa/email','POST',{password:f.elements.password.value});toast('Email 2FA is on');await security()}),
+    h('h2',{textContent:'Backup codes'}),h('p',{textContent:st.backups?st.backups+' unused codes left. New ones replace them.':'One-time codes that get you in if you lose your phone or forget your password.'}),
+    form('Create backup codes',[pw()],async f=>{const {codes}=await api('/2fa/backups','POST',{password:f.elements.password.value});
+      show('backups',h('h2',{textContent:'Save these 8 codes'}),h('p',{textContent:'Each works once. They are shown only now.'}),h('code',{className:'code',textContent:codes.join('\n')}),
+        btn('Copy all',async()=>{await navigator.clipboard.writeText(codes.join('\n'));toast('Copied')}),btn('I’ve saved them',security,'main'))}),
     h('h2',{textContent:'Your devices'}),...list.map(d=>h('div',{className:'opt'},h('span',{textContent:deviceName(d.agent)+(d.current?' · this device':d.created?' · since '+new Date(d.created*1000).toLocaleDateString():'')}),
       !d.current&&btn('Log out',async()=>{await api('/devices','POST',{id:d.id});await security()}))),
     list.length>1&&btn('Log out all other devices',async()=>{if(confirm('Log out every other device?')){await api('/devices','POST',{all:true});await security()}}),
@@ -503,7 +510,7 @@ async function account(){
     btn('Log out',async()=>{await api('/logout','POST');forget()}),
     h('details',{},h('summary',{textContent:'Delete account'}),form('Delete my account forever',[pass('pw','Your password')],async f=>{
       if(confirm('Delete your account and all your wishlists?')){await api('/delete','POST',{password:f.pw.value});forget()}}))];
-  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},h('section',{},profile,quickCard()),h('section',{},...tidy(controls))));
+  show('account',h('h1',{textContent:'Accounts Centre'}),h('div',{className:'split'},h('section',{},profile,btn('QuickLogin is in Aprycol Authenticator',()=>location.assign('https://authenticator.aprycol.com'))),h('section',{},...tidy(controls))));
 }
 const STATUS='https://status.aprycol.com',MAIN='https://smartlist.aprycol.com/',ACCOUNTS='https://myaccounts.aprycol.com/';
 const onAccounts=true;
@@ -534,31 +541,30 @@ function menu(){
 const CONTACT=[['Contact us','Customer service (text only, no calls): +1 (410) 413-3220. Suggestions and feedback (text only, no calls): +1 (703) 576-5752.']];
 const DOCS={
 terms:['Terms of Service',[
-['Please read first','BY CREATING AN ACCOUNT, YOU GIVE UP YOUR RIGHT TO SUE APRYCOL, AND APRYCOL IS NOT RESPONSIBLE FOR ANY DAMAGES CAUSED BY THE PLATFORM, TO THE FULLEST EXTENT THE LAW ALLOWS.'],
 ['Agreement','These terms cover Aprycol SmartList. If you do not agree, do not create an account or use the service. You must be at least 13, unless a parent creates and manages your account in Aprycol Families. If you are under 18, a parent or guardian must agree for you.'],
 ['Your account','Keep your password private. You are responsible for what happens on your account. You can only reset a forgotten password with your recovery code.'],
 ['Your content','You keep ownership of what you add. You let us store and show it so the service works. Anyone with an Aprycol account and your share link can see that list. Do not add anything illegal, harmful, or that you have no right to share.'],
 ['Gifts and links','Claiming a gift does not buy or reserve it with any store. We do not check links, sellers or products, and we cannot promise a surprise stays secret.'],
-['Waiver of the right to sue','To the fullest extent the law allows, you waive your right to bring a lawsuit or take part in a class action against Aprycol over your use of the platform.'],
-['No responsibility for damages','The platform is provided as is, with no warranties. To the fullest extent the law allows, Aprycol is not responsible for any direct or indirect damages, loss of data, or other harm caused by the platform.'],
+['Disputes','Please contact us first so we can try to fix the problem. Nothing in these terms takes away your right to go to court or any other legal right you have.'],
+['Limits of our responsibility','The service is provided as is. To the extent the law allows, Aprycol is not liable for indirect losses. This does not limit liability that cannot legally be limited, such as for our own fraud or gross negligence.'],
 ['Your legal rights','Some places do not allow these limits. Nothing here removes rights that the law says cannot be waived.'],
 ['Changes and closing accounts','We may change the service or these terms, and may remove content or accounts that break them. You can delete your account in Settings.'],...CONTACT]],
 privacy:['Privacy Policy',[
-['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Reporting a chat message also sends administrators that message and the ones just before it (10 in total). Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages, photos and uploaded files, read receipts, typing activity and when you were last online (you can hide your online status); a family organizer can read the chats of members under 18. We store the browser and device type of each sign-in so you can manage your devices, and an authenticator secret if you turn on 2FA. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
+['What we collect','Your profile picture, wishlist descriptions, thumbnails, sizes and other extras, your profile picture, your username, your email address or phone number, salted or hashed forms of your password and recovery code (not the originals), your wishlists, gifts, links, photos and claims, which shared lists you open, your friends and family connections, and the date you agreed to these policies. Failed logins are counted to protect accounts. We store your last IP address to enforce bans, your profile name and bio, blocks and reports you make, and administrators can read reports. Reporting a chat message also sends administrators that message and the ones just before it (10 in total). Profiles are private unless you make them public. A parent can create accounts for children under 13 in Aprycol Families. If you sign up with a referral link, the person who shared it can see your username. Aprycol Skychat stores your messages, photos and uploaded files, read receipts, typing activity and when you were last online (you can hide your online status); a family organizer can read the chats of members under 18. We store the browser and device type of each sign-in so you can manage your devices, and an authenticator secret if you turn on 2FA. Aprycol Maps shares your approximate location with other adults only while you turn sharing on, without your name, and forgets it after a minute. Map searches and routes are sent to OpenStreetMap services. If you choose Aprycol storage in Authenticator, we keep your setup keys only in a form encrypted with a passphrase we never receive. We store your birthday to check your age and to apply family limits for people under 18; a family organizer can see who is under 18 and set those limits. We keep daily totals of visits, sign-ups and logins by country and region, not linked to your account or IP address. Aprycol administrators can see usernames and email addresses or phone numbers, and can ban accounts.'],
 ['How we use it','Only to run and protect SmartList. We do not sell your data or show ads.'],
 ['Who can see it','People with an account and your share link see your list, username and gifts. They see whether a gift is claimed. Other people with access can see the username of whoever claimed a gift. SmartList does not show claims to the list’s maker. Guests can view unprotected lists without an account; their guest name stays in their browser.'],
 ['Services we rely on','Cloudflare runs our server and database. GitHub Pages hosts the website. hCaptcha checks that you are human and receives your IP address and browser information. Cloudflare Workers AI processes gift names, links and product page text when you use Fill in the blanks. Photos found that way load from the store’s own site. Google Fonts supplies our font and receives your IP address. Each handles data under its own policy.'],
 ['Stored in your browser','A login token, a captcha pass and your display settings. We do not set advertising cookies.'],
-['Keeping and deleting','We keep your data until you delete it. Deleting your account in Settings removes your account, wishlists and claims from our database. Backups may keep copies for a limited time.'],
+['Keeping and deleting','Account content is kept until you delete it or your account. Database backups are overwritten within 30 days. IP addresses are erased after 90 days, except while an IP ban is active. Location shared in Maps is shown for one minute and road reports for one hour.'],['Security','Connections use HTTPS. Passwords, recovery codes and sign-in tokens are stored only as hashes. Two-factor sign-in is available and required for admin tools. Messages are not end-to-end encrypted unless you use encrypted messages. We have not had an independent security audit. If a breach affects your data, we will tell you using your account email or phone number.'],
 ['Children','SmartList is not for children under 13.'],...CONTACT]]};
 function legal(key){
   const [title,parts]=DOCS[key];
-  show(key,h('div',{className:'doc'},h('h1',{textContent:title}),h('p',{textContent:'Last updated December 29, 2026'}),
+  show(key,h('div',{className:'doc'},h('h1',{textContent:title}),h('p',{textContent:'Last updated December 31, 2026'}),
     ...parts.flatMap(([a,b])=>[h('h2',{textContent:a}),h('p',{textContent:b})]),btn('Back to SmartList',()=>go(''))));
 }
 const agreement=()=>{const a=(t,k)=>h('a',{href:'#'+k,target:'_blank',textContent:t});
   return h('label',{className:'agree'},h('input',{type:'checkbox',name:'agree',required:true}),
-    h('span',{},'I agree to the ',a('Terms of Service','terms'),' and ',a('Privacy Policy','privacy'),', including giving up my right to sue and that Aprycol is not responsible for damages.'))};
+    h('span',{},'I agree to the ',a('Terms of Service','terms'),' and ',a('Privacy Policy','privacy'),'.'))};
 let guest=JSON.parse(get(sessionStorage,'guest')||'null'),popTimer;
 const join=()=>{guest=null;sessionStorage.removeItem('guest');clearTimeout(popTimer);auth(true)};
 function nudge(){
